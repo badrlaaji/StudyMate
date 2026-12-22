@@ -1,4 +1,7 @@
-# Runtime dependencies (top level). Locked with uv into requirements.txt.
+# Runtime dependencies (top level).
+# Locked with uv into requirements.txt, versions at least 10 days old (from the repo root):
+#   uv pip compile --upgrade --python-version 3.13 --python-platform windows --no-annotate \
+#     --no-header --exclude-newer <date> requirements.in -o requirements.txt
 fastapi
 uvicorn
 pydantic
@@ -12,5 +15,6 @@ sentence-transformers
 torch
 pypdf
 httpx
-fsrs==6.3.2
-mlflow-tracing==3.17.0
+fsrs==6.3.4
+mlflow-tracing==3.18.1
+cryptography<51  # indirect; mlflow 3.18 (dev) refuses 51

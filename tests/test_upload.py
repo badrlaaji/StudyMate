@@ -20,7 +20,7 @@ def write_pdf(path, outline: list[tuple[str, int]], pages: int = 12) -> None:
     for _ in range(pages):
         writer.add_blank_page(width=200, height=200)
     for title, index in outline:
-        writer.add_outline_item(title, index)
+        writer.add_outline_item(title, page_number=index)
     writer.add_metadata({"/Title": "  A Book  "})
     buffer = io.BytesIO()
     writer.write(buffer)

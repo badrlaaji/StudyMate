@@ -1,7 +1,9 @@
-# Dev dependencies (top level). Locked with uv into requirements-dev.txt.
+# Dev dependencies (top level).
+# Same command as requirements.in, plus -c requirements.txt; then put back the markers
+# (sys_platform) on gunicorn, pywin32 and waitress by hand.
 pytest
 ruff
 ragas>=0.4.3
 datasets>=5
 huggingface_hub
-mlflow==3.17.0  # local tracking server, trace UI and analysis (step 19)
+mlflow==3.18.1  # local tracking server, trace UI and analysis (step 19)

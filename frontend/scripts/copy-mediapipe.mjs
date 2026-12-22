@@ -4,8 +4,8 @@ import { copyFileSync, mkdirSync } from "node:fs";
 
 const FROM = new URL("../node_modules/@mediapipe/tasks-vision/wasm/", import.meta.url);
 const TO = new URL("../public/mediapipe/", import.meta.url);
-// The SIMD build, plus the fallback for browsers without WebAssembly SIMD.
-const FILES = ["vision_wasm_internal.js", "vision_wasm_internal.wasm", "vision_wasm_nosimd_internal.js", "vision_wasm_nosimd_internal.wasm"];
+// The SIMD build, the only one shipped since 1.2.3 (every browser since 2023 supports it).
+const FILES = ["vision_wasm_internal.js", "vision_wasm_internal.wasm"];
 
 mkdirSync(TO, { recursive: true });
 for (const name of FILES) copyFileSync(new URL(name, FROM), new URL(name, TO));
