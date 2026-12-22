@@ -13,7 +13,7 @@ export default function AccountMenu({ email, t }: { email: string | null; t: Dic
 
   async function signOut() {
     await fetch("/api/auth/logout", { method: "POST" }).catch(() => null);
-    forgetAllThreads(window.sessionStorage); // the next person must not read this conversation
+    forgetAllThreads(); // the next person must not read this conversation
     router.refresh();
   }
 

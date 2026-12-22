@@ -8,7 +8,7 @@ import Icon from "@/components/Icon";
 import ProblemNote from "@/components/ProblemNote";
 import { fmt, pdfUrl, type Dict, type Lang } from "@/lib/i18n";
 import { postJson } from "@/lib/request";
-import { forgetThread, readThread, saveThread, type ChatReply, type Citation, type Message } from "@/lib/thread";
+import { forgetThread, readThread, saveThread, tabStore, type ChatReply, type Citation, type Message } from "@/lib/thread";
 
 // react-pdf runs only in the browser and is loaded when the panel first opens.
 const PdfViewer = dynamic(() => import("@/components/PdfViewer"), { ssr: false });
@@ -72,13 +72,13 @@ export default function StudyDesk({ lang, t, course, scope, examples, initialPag
   }, [messages, busy]);
 
   // Back from the quiz or another page: the conversation of this tab is still there.
-  useEffect(() => setMessages(readThread(course, window.sessionStorage)), [course]);
+  useEffect(() => setMessages(readThread(course, tabStore())), [course]);
   useEffect(() => {
-    if (!busy && messages.length > 0) saveThread(course, messages, window.sessionStorage);
+    if (!busy && messages.length > 0) saveThread(course, messages, tabStore());
   }, [course, messages, busy]);
 
   function clear() {
-    forgetThread(course, window.sessionStorage);
+    forgetThread(course, tabStore());
     setMessages([]);
     input.current?.focus();
   }

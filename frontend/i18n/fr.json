@@ -372,6 +372,7 @@
     "database": "La base de données",
     "databaseDown": "ne répond pas : vérifie DATABASE_URL dans .env.",
     "llm": "Gemini",
+    "llmUp": "a une clé ; elle est vérifiée à la première question.",
     "llmDown": "n'a pas de clé : mets GOOGLE_API_KEY dans .env, puis redémarre l'API.",
     "spring": "Le service des comptes (Spring)",
     "springDown": "ne répond pas : les notes et le temps d'étude ne sont pas enregistrés. Regarde sa fenêtre."

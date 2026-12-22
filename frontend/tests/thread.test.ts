@@ -1,7 +1,7 @@
 // The conversation kept in the browser tab.
 import { describe, expect, it } from "vitest";
 
-import { forgetThread, readThread, saveThread, type Message } from "@/lib/thread";
+import { forgetThread, readThread, saveThread, tabStore, type Message } from "@/lib/thread";
 
 function fakeStore() {
   const data = new Map<string, string>();
@@ -38,5 +38,6 @@ describe("thread", () => {
     expect(readThread("c", blocked)).toEqual([]);
     expect(() => saveThread("c", [answer("a")], blocked)).not.toThrow();
     expect(readThread("c", { ...blocked, getItem: () => "{not json" })).toEqual([]);
+    expect(readThread("c", tabStore())).toEqual([]); // no window here: same as a blocked storage
   });
 });
