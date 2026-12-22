@@ -3,12 +3,20 @@
 from types import SimpleNamespace
 
 import pytest
-from langchain_core.exceptions import ModelAPIError, ModelRateLimitError
+from langchain_core.exceptions import (
+    ModelAPIError,
+    ModelAuthenticationError,
+    ModelConnectionError,
+    ModelInvalidRequestError,
+    ModelNotFoundError,
+    ModelRateLimitError,
+)
 from langchain_google_genai import ChatGoogleGenerativeAI
 from pydantic import BaseModel
 
 from agent.cache import cache_get, cache_key, cache_put
 from agent.llm import DEFAULT_WAIT_S, get_llm, invoke_structured, retry_delay
+from errors import AppError
 
 
 class Answer(BaseModel):
@@ -50,6 +58,14 @@ def test_get_llm_rejects_unknown_provider(monkeypatch):
     monkeypatch.setenv("LLM_PROVIDER", "other")
     with pytest.raises(ValueError, match="other"):
         get_llm()
+
+
+def test_get_llm_without_a_key_says_so(monkeypatch):
+    monkeypatch.setenv("GOOGLE_API_KEY", "")
+    monkeypatch.setenv("GEMINI_API_KEY", "")
+    with pytest.raises(AppError, match="GOOGLE_API_KEY") as caught:
+        get_llm()
+    assert caught.value.code == "llm_key"
 
 
 def test_cache_key_depends_on_model_and_prompt():
@@ -98,10 +114,11 @@ def test_invoke_structured_waits_then_retries_once_after_429(tmp_path):
 def test_invoke_structured_two_429_give_a_clear_error(tmp_path):
     error = ModelRateLimitError("429")
     llm, _ = fake_llm([error, error])
-    with pytest.raises(RuntimeError, match="twice"):
+    with pytest.raises(RuntimeError, match="twice") as caught:
         invoke_structured(
             Answer, "q", llm=llm, cache_dir=tmp_path, sleep=lambda s: None
         )
+    assert caught.value.code == "quota"
 
 
 def test_invoke_structured_retries_once_after_503_overload(tmp_path):
@@ -115,3 +132,35 @@ def test_invoke_structured_retries_once_after_503_overload(tmp_path):
     assert result == Answer(text="ok")
     assert waits == [DEFAULT_WAIT_S]
     assert len(calls) == 2
+
+
+class Unreachable(ModelConnectionError, ModelAPIError):
+    """Like the Gemini client's connection error: also a "server error"."""
+
+
+@pytest.mark.parametrize(
+    ("error", "code"),
+    [
+        (ModelInvalidRequestError("400 API key not valid."), "llm_key"),
+        (ModelAuthenticationError("401"), "llm_key"),
+        (ModelNotFoundError("404 no such model"), "llm"),
+        (Unreachable("no network"), "llm_network"),
+    ],
+)
+def test_a_failure_that_waiting_cannot_fix_is_immediate(tmp_path, error, code):
+    llm, calls = fake_llm([error])
+    waits = []
+    with pytest.raises(AppError) as caught:
+        invoke_structured(Answer, "q", llm=llm, cache_dir=tmp_path, sleep=waits.append)
+    assert caught.value.code == code
+    assert waits == [] and len(calls) == 1
+
+
+def test_two_overloads_have_their_own_code(tmp_path):
+    error = ModelAPIError("503")
+    llm, _ = fake_llm([error, error])
+    with pytest.raises(AppError) as caught:
+        invoke_structured(
+            Answer, "q", llm=llm, cache_dir=tmp_path, sleep=lambda s: None
+        )
+    assert caught.value.code == "overload"

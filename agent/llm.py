@@ -1,20 +1,30 @@
 """LLM provider factory and the single structured-call helper."""
 
+import os
 import re
 import time
 from collections.abc import Callable
 from pathlib import Path
 
-from langchain_core.exceptions import ModelAPIError, ModelRateLimitError
+from langchain_core.exceptions import (
+    ModelAPIError,
+    ModelAuthenticationError,
+    ModelConnectionError,
+    ModelError,
+    ModelPermissionDeniedError,
+    ModelRateLimitError,
+    ModelTimeoutError,
+)
 from langchain_core.language_models import BaseChatModel
 from langchain_google_genai import ChatGoogleGenerativeAI
 from pydantic import BaseModel
 
 from agent.cache import CACHE_DIR, cache_get, cache_key, cache_put
 from agent.tracing import set_attributes, span
-from config import ROOT, get_env
+from config import ROOT, get_env, load_env
+from errors import AppError
 
-# Lowest thinking level, for speed (values listed by langchain-google-genai 4.4.2).
+# Lowest thinking level, for speed (values listed by langchain-google-genai).
 THINKING_LEVEL = "minimal"
 # 1 = a single request, no SDK retry: 429 handling is done below.
 MAX_RETRIES = 1
@@ -22,6 +32,9 @@ TIMEOUT_S = 60.0
 # 429 (quota) or 5xx (overloaded) without a suggested delay: wait, then 1 retry.
 DEFAULT_WAIT_S = 60.0
 RETRYABLE = (ModelRateLimitError, ModelAPIError)
+# Also "server errors" for LangChain, but waiting a minute does not bring the network.
+UNREACHABLE = (ModelConnectionError, ModelTimeoutError)
+KEY_NAMES = ("GOOGLE_API_KEY", "GEMINI_API_KEY")
 # REST errors say "'retryDelay': '37s'", gRPC ones "retry_delay { seconds: 37".
 RETRY_DELAY = re.compile(r"retry_?delay\D{0,20}?(\d+(?:\.\d+)?)", re.IGNORECASE)
 QUOTA_MESSAGE = (
@@ -29,10 +42,21 @@ QUOTA_MESSAGE = (
     "until the daily quota resets (midnight Pacific time), then run again: cached "
     "answers are kept."
 )
+KEY_MESSAGE = (
+    "Gemini refused the API key, or there is none: set GOOGLE_API_KEY in .env "
+    "(aistudio.google.com/apikey), then restart the API."
+)
+NETWORK_MESSAGE = "Gemini cannot be reached: check the Internet connection."
 OFFLINE_MESSAGE = (
     "LLM_OFFLINE=1 and no recorded answer for this prompt: the prompt changed. "
     "Re-record the answers with: uv run python -m eval.regression record"
 )
+
+
+def has_llm_key() -> bool:
+    """True if a Gemini API key is set (its validity is only known by calling)."""
+    load_env()
+    return any(os.environ.get(name, "").strip() for name in KEY_NAMES)
 
 
 def get_llm() -> BaseChatModel:
@@ -40,6 +64,8 @@ def get_llm() -> BaseChatModel:
     provider = get_env("LLM_PROVIDER")
     if provider != "gemini":
         raise ValueError(f"Unsupported LLM_PROVIDER: {provider}")
+    if not has_llm_key():
+        raise AppError("llm_key", KEY_MESSAGE)
     return ChatGoogleGenerativeAI(
         model=get_env("LLM_MODEL"),
         thinking_level=THINKING_LEVEL,
@@ -79,8 +105,42 @@ def parse_output[T: BaseModel](output) -> tuple[T, dict]:
 
 
 def error_kind(error: Exception) -> str:
-    """ "429" when the quota is reached, "5xx" when the server is overloaded."""
-    return "429" if isinstance(error, ModelRateLimitError) else "5xx"
+    """ "429" for the quota, "5xx" for an overloaded server, else "other"."""
+    if isinstance(error, ModelRateLimitError):
+        return "429"
+    return "5xx" if isinstance(error, ModelAPIError) else "other"
+
+
+def to_app_error(error: ModelError) -> AppError:
+    """Give a failed LLM call its code, so the page can say what to do."""
+    refused = (ModelAuthenticationError, ModelPermissionDeniedError)
+    # Gemini answers 400 (not 401) to a wrong key: only the text tells.
+    if isinstance(error, refused) or "api key" in str(error).lower():
+        return AppError("llm_key", KEY_MESSAGE)
+    if isinstance(error, UNREACHABLE):
+        return AppError("llm_network", NETWORK_MESSAGE)
+    if isinstance(error, RETRYABLE):
+        code = "quota" if error_kind(error) == "429" else "overload"
+        return AppError(code, QUOTA_MESSAGE)
+    return AppError("llm", f"Gemini refused the request: {error}")
+
+
+def call_llm(
+    runnable, prompt: str, errors: list[str], sleep: Callable[[float], None]
+) -> dict:
+    """Call the LLM; after a 429 or a 5xx, wait and retry once."""
+    try:
+        return runnable.invoke(prompt)
+    except ModelError as error:
+        errors.append(error_kind(error))
+        if not isinstance(error, RETRYABLE) or isinstance(error, UNREACHABLE):
+            raise to_app_error(error) from error
+        sleep(retry_delay(error))
+    try:
+        return runnable.invoke(prompt)
+    except ModelError as error:
+        errors.append(error_kind(error))
+        raise to_app_error(error) from error
 
 
 def call_attributes(errors: list[str], outcome: str, tokens: dict) -> dict:
@@ -110,20 +170,14 @@ def invoke_structured[T: BaseModel](
             set_attributes(current, {"cached": True})
             return schema.model_validate(cached)
         if is_offline():
-            raise RuntimeError(OFFLINE_MESSAGE)
+            raise AppError("offline", OFFLINE_MESSAGE)
         runnable = (llm or get_llm()).with_structured_output(schema, include_raw=True)
         errors: list[str] = []
         try:
-            output = runnable.invoke(prompt)
-        except RETRYABLE as error:
-            errors.append(error_kind(error))
-            sleep(retry_delay(error))
-            try:
-                output = runnable.invoke(prompt)
-            except RETRYABLE as second_error:
-                errors.append(error_kind(second_error))
-                set_attributes(current, call_attributes(errors, "failed", {}))
-                raise RuntimeError(QUOTA_MESSAGE) from second_error
+            output = call_llm(runnable, prompt, errors, sleep)
+        except AppError:
+            set_attributes(current, call_attributes(errors, "failed", {}))
+            raise
         result, tokens = parse_output(output)
         set_attributes(current, call_attributes(errors, "ok", tokens))
     cache_put(key, result.model_dump(), cache_dir)

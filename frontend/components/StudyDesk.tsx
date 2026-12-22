@@ -5,21 +5,14 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
 import Icon from "@/components/Icon";
+import ProblemNote from "@/components/ProblemNote";
 import { fmt, pdfUrl, type Dict, type Lang } from "@/lib/i18n";
+import { postJson } from "@/lib/request";
+import { forgetThread, readThread, saveThread, type ChatReply, type Citation, type Message } from "@/lib/thread";
 
 // react-pdf runs only in the browser and is loaded when the panel first opens.
 const PdfViewer = dynamic(() => import("@/components/PdfViewer"), { ssr: false });
 
-type Citation = { page: number; excerpt: string };
-type PlanRow = { notion_id: string; name: string; score: number; pages: number[] };
-type Reply = {
-  route: string;
-  answer: string | null;
-  citations: Citation[];
-  status: string;
-  plan?: PlanRow[] | null;
-};
-type Message = { role: "user" | "assistant"; text: string; reply?: Reply };
 type Step = keyof Dict["study"]["steps"];
 
 // No streaming (citations are checked before display): the steps only follow time.
@@ -48,8 +41,9 @@ export default function StudyDesk({ lang, t, course, scope, examples, initialPag
   const [step, setStep] = useState<Step>("route");
   const [opened, setOpened] = useState<Citation | null>(initialPage ? { page: initialPage, excerpt: "" } : null);
   const input = useRef<HTMLTextAreaElement>(null);
-  const end = useRef<HTMLDivElement>(null);
+  const lastQuestion = useRef<HTMLParagraphElement>(null);
   const reader = useRef<HTMLElement>(null);
+  const asked = useRef(false); // a restored conversation must not scroll the page
 
   // On narrow screens the book is below the chat: scroll to it when a page opens.
   function openPage(citation: Citation) {
@@ -72,33 +66,49 @@ export default function StudyDesk({ lang, t, course, scope, examples, initialPag
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
+  // The question goes to the top of the screen: its answer is read from the first line.
   useEffect(() => {
-    end.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+    if (asked.current) lastQuestion.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   }, [messages, busy]);
+
+  // Back from the quiz or another page: the conversation of this tab is still there.
+  useEffect(() => setMessages(readThread(course, window.sessionStorage)), [course]);
+  useEffect(() => {
+    if (!busy && messages.length > 0) saveThread(course, messages, window.sessionStorage);
+  }, [course, messages, busy]);
+
+  function clear() {
+    forgetThread(course, window.sessionStorage);
+    setMessages([]);
+    input.current?.focus();
+  }
+
+  // Try again: the failed question and its error leave the thread, then it is asked again.
+  function retry(index: number) {
+    const failed = messages[index - 1];
+    setMessages((old) => old.filter((_, i) => i !== index && i !== index - 1));
+    ask(failed.text);
+  }
 
   async function ask(text: string) {
     const message = text.trim();
     if (!message || busy) return;
+    asked.current = true;
     setMessages((old) => [...old, { role: "user", text: message }]);
     setQuestion("");
+    setStep("route");
     setBusy(true);
     const timers = STEPS.map(({ step, afterMs }) => setTimeout(() => setStep(step), afterMs));
-    try {
-      const response = await fetch("/api/chat", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ message, lang, course }),
-      });
-      if (!response.ok) throw new Error(String(response.status));
-      const reply: Reply = await response.json();
+    const response = await postJson<ChatReply>("/api/chat", { message, lang, course });
+    timers.forEach(clearTimeout);
+    if (response.ok) {
+      const reply = response.data;
       setMessages((old) => [...old, { role: "assistant", text: reply.answer ?? "", reply }]);
       if (reply.citations.length > 0) setOpened(reply.citations[0]);
-    } catch {
-      setMessages((old) => [...old, { role: "assistant", text: t.study.error }]);
-    } finally {
-      timers.forEach(clearTimeout);
-      setBusy(false);
+    } else {
+      setMessages((old) => [...old, { role: "assistant", text: "", problem: response.problem }]);
     }
+    setBusy(false);
   }
 
   function onComposerKey(event: React.KeyboardEvent<HTMLTextAreaElement>) {
@@ -120,6 +130,12 @@ export default function StudyDesk({ lang, t, course, scope, examples, initialPag
         <header className="page-head">
           <h1 id="study-title">{t.study.title}</h1>
           <p className="lede">{t.study.lede}</p>
+          {messages.length > 0 && !busy && (
+            <button type="button" className="btn btn-sm btn-secondary" onClick={clear} style={{ justifySelf: "start" }}>
+              <Icon name="refresh" />
+              {t.study.clear}
+            </button>
+          )}
         </header>
 
         <div className="thread" aria-live="polite">
@@ -141,7 +157,7 @@ export default function StudyDesk({ lang, t, course, scope, examples, initialPag
 
           {messages.map((message, index) =>
             message.role === "user" ? (
-              <p key={index} className="msg msg-user">
+              <p key={index} className="msg msg-user" ref={lastQuestion}>
                 <span className="sr-only">{t.study.you}: </span>
                 {message.text}
               </p>
@@ -150,6 +166,9 @@ export default function StudyDesk({ lang, t, course, scope, examples, initialPag
                 <span className="sr-only">{t.study.assistant}</span>
                 {message.reply && <Badges reply={message.reply} t={t} />}
                 {message.text && <p className="msg-text">{message.text}</p>}
+                {message.problem && (
+                  <ProblemNote problem={message.problem} course={course} t={t} onRetry={busy ? undefined : () => retry(index)} />
+                )}
                 {message.reply?.status === "demo_only" && (
                   <>
                     <p className="msg-text">{t.demo.onlyExamples}</p>
@@ -207,7 +226,6 @@ export default function StudyDesk({ lang, t, course, scope, examples, initialPag
             </ol>
             </div>
           )}
-          <div ref={end} />
         </div>
 
         <form
@@ -235,7 +253,7 @@ export default function StudyDesk({ lang, t, course, scope, examples, initialPag
             <Icon name="send" />
             {t.study.ask}
           </button>
-          <p id="composer-hint" className="hint" style={{ gridColumn: "1 / -1", padding: "0 var(--space-3) var(--space-1)" }}>
+          <p id="composer-hint" className="hint keyboard-only" style={{ gridColumn: "1 / -1", padding: "0 var(--space-3) var(--space-1)" }}>
             {t.study.shortcut}
           </p>
         </form>
@@ -291,7 +309,7 @@ export default function StudyDesk({ lang, t, course, scope, examples, initialPag
   );
 }
 
-function Badges({ reply, t }: { reply: Reply; t: Dict }) {
+function Badges({ reply, t }: { reply: ChatReply; t: Dict }) {
   const route = t.study.routes[reply.route as keyof Dict["study"]["routes"]] ?? reply.route;
   return (
     <div className="msg-meta">
@@ -333,7 +351,7 @@ function Badges({ reply, t }: { reply: Reply; t: Dict }) {
   );
 }
 
-function PlanList({ plan, t }: { plan: PlanRow[]; t: Dict }) {
+function PlanList({ plan, t }: { plan: NonNullable<ChatReply["plan"]>; t: Dict }) {
   if (plan.length === 0) return <p className="muted">{t.study.noPlan}</p>;
   return (
     <div className="stack" style={{ gap: "var(--space-2)" }}>

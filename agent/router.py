@@ -8,6 +8,7 @@ from pydantic import BaseModel
 
 from agent.answer import LANGUAGES
 from agent.llm import invoke_structured
+from errors import AppError
 
 logger = logging.getLogger(__name__)
 
@@ -59,10 +60,17 @@ def fallback_route(message: str) -> Route:
 
 
 def route_message(message: str, book_lang: str = "en", llm=None) -> Route:
-    """Ask the LLM router; on any failure use the keyword rules."""
+    """Ask the LLM router; if it fails, use the keyword rules.
+
+    With no LLM at all (quota, key, network), only the plan can go on: the other
+    branches would call it again, and wait a second minute for the same error.
+    """
     prompt = ROUTER_PROMPT.format(book_language=LANGUAGES[book_lang], message=message)
     try:
         return invoke_structured(Route, prompt, llm=llm)
-    except Exception as error:  # LLM down, quota reached, invalid output
+    except Exception as error:  # no LLM (AppError), or an invalid output
         logger.warning("router fallback (%s): %s", type(error).__name__, error)
-        return fallback_route(message)
+        route = fallback_route(message)
+        if isinstance(error, AppError) and route.route != "plan":
+            raise
+        return route

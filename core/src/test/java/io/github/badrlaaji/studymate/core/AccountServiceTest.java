@@ -11,6 +11,7 @@ import java.time.Instant;
 import java.util.Optional;
 import javax.crypto.SecretKey;
 import org.junit.jupiter.api.Test;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
@@ -50,6 +51,15 @@ class AccountServiceTest {
     @Test
     void registerTwiceIs409() {
         when(users.existsByEmail("ada@example.org")).thenReturn(true);
+        assertThatThrownBy(() -> accounts.register(new AuthRequest("ada@example.org", "correct horse")))
+                .isInstanceOf(ResponseStatusException.class)
+                .hasMessageContaining("409");
+    }
+
+    @Test
+    void twoSignUpsAtTheSameTimeAre409NotACrash() {
+        when(users.existsByEmail("ada@example.org")).thenReturn(false);
+        when(users.save(any(AppUser.class))).thenThrow(new DataIntegrityViolationException("unique email"));
         assertThatThrownBy(() -> accounts.register(new AuthRequest("ada@example.org", "correct horse")))
                 .isInstanceOf(ResponseStatusException.class)
                 .hasMessageContaining("409");

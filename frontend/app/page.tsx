@@ -2,6 +2,7 @@ import Link from "next/link";
 
 import Icon from "@/components/Icon";
 import MasteryMap from "@/components/MasteryMap";
+import ProblemNote from "@/components/ProblemNote";
 import StudyProgress from "@/components/StudyProgress";
 import { getMastery, getNotions, getPlan, getReviews, getStudySummary, getTrophies } from "@/lib/api";
 import { isDemo } from "@/lib/demo";
@@ -9,7 +10,7 @@ import { getSession } from "@/lib/lang";
 
 export default async function ProgressPage() {
   const { lang, t, course, account } = await getSession();
-  if (!course) return <ApiDown text={t.study.error} />;
+  if (!course) return <ProblemNote problem="api" t={t} />;
   const presence = account !== null || isDemo(); // study time needs an account (or the demo)
   const [notions, mastery, plan, review, summary, trophies] = await Promise.all([
     getNotions(lang, course.id),
@@ -60,17 +61,6 @@ export default async function ProgressPage() {
           t={t}
         />
       )}
-    </div>
-  );
-}
-
-function ApiDown({ text }: { text: string }) {
-  return (
-    <div className="page">
-      <p className="callout callout-warn" role="alert">
-        <Icon name="alert" />
-        {text}
-      </p>
     </div>
   );
 }

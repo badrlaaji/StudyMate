@@ -107,6 +107,12 @@ Format : 3 lignes par étape (fait, bloqué, chiffres mesurés).
 - **Bloqué** : un test réel sous Windows reste à faire. Avec une fausse caméra, `npm run dev` marchait déjà : la panne vue sur le PC venait sans doute de l'environnement (caméra occupée, autorisation, adresse), que l'ancien message ne disait pas.
 - **Chiffres** : fausse caméra (signe V) → « 2 doigts levés », squelette 640×480 dessiné, réponse 2 choisie en 0,8 s ; erreurs `NotAllowedError`, `NotReadableError`, `NotFoundError` → 3 messages distincts ; tests : 216 Python (+ 1 base), 51 Spring, 59 Vitest.
 
+## Étape 21 — Mise à jour et fiabilité, v2.1 (2026-12-22)
+- **Fait** : toutes les dépendances à jour (Python, npm, Spring Boot 4.1.4, actions GitHub) ; chaque panne a son message, sa commande et « Réessayer » ; état des services dans la Bibliothèque ; `check_env` va jusqu'au bout et teste aussi l'index et Spring ; `dev.ps1` dit ce qui manque, attend les services puis ouvre le site ; conversation gardée dans l'onglet ; mode présence nommé dans l'interface ; déconnexion possible sur téléphone.
+- **Défauts corrigés** : clé Gemini absente ou refusée, base éteinte → « 500 » affiché comme un quota saturé ; cours non indexé → « absent du livre » ; Entrée ou « Passer » répétés à la dernière question → notes enregistrées plusieurs fois ; Ctrl+P et Ctrl+1 répondaient au quiz ; deux inscriptions simultanées → 500 (maintenant 409) ; `/courses` appelé deux fois par page et une requête SQL par cours.
+- **Bloqué** : pas de clé Gemini sur la machine de test : réponses vérifiées par rejeu, pas par de nouveaux appels. Le test avec une vraie webcam sous Windows reste à faire.
+- **Chiffres** : pip-audit runtime : 0 faille connue (6 paquets touchés avant) ; npm audit : 0 ; pypdf 7 : 0 page différente sur 111 ; porte de régression identique (hit@4 0,85 / 0,75, MRR 0,703 / 0,604, 16/20 et 18/20, pièges 5/5 et 5/5, 0 miss) ; fausse caméra : 1 et 2 doigts lus, visage détecté, aucune requête hors du site et du modèle ; axe-core 0 violation (5 pages, bureau clair FR et mobile sombre EN) ; tests : 236 Python (dont 1 base), 52 Spring, 71 Vitest.
+
 ### Quota Gemini (AI Studio → Rate limit, offre gratuite)
 | Modèle | Requêtes/min | Requêtes/jour | Tokens/min | Relevé le |
 | --- | --- | --- | --- | --- |

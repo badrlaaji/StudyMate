@@ -16,7 +16,7 @@ export function toLang(value: string | undefined): Lang {
 
 // French typography puts a space before ":".
 export function colon(lang: Lang): string {
-  return lang === "fr" ? " : " : ": ";
+  return lang === "fr" ? "\u00a0: " : ": ";
 }
 
 // Fill "{name}" placeholders: fmt("Page {page}", { page: 3 }) -> "Page 3".

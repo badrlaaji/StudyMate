@@ -1,11 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import GestureCam from "@/components/GestureCam";
 import Icon from "@/components/Icon";
+import ProblemNote from "@/components/ProblemNote";
 import { fmt, type Dict, type Lang } from "@/lib/i18n";
+import { quizKey } from "@/lib/quizKeys";
+import { postJson, type Problem } from "@/lib/request";
 
 type Question = {
   notion_id: string;
@@ -30,54 +33,54 @@ export default function QuizRunner({ lang, t, course, names, signedIn }: Props) 
   const [answers, setAnswers] = useState<Answer[]>([]);
   const [result, setResult] = useState<Result | null>(null);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  const [problem, setProblem] = useState<Problem | null>(null);
   const [size, setSize] = useState(QUIZ_SIZES[0]);
+  const sending = useRef(false); // the scores of a quiz are sent once
+  // True once the current question is answered or skipped (the last one stays on screen).
+  const done = answers.length > index;
 
   async function start() {
     setBusy(true);
-    setError("");
+    setProblem(null);
     setQuestions(null);
     setResult(null);
     setAnswers([]);
     setIndex(0);
     setChosen(null);
-    try {
-      const response = await fetch("/api/quiz", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ n: size, lang, course }),
-      });
-      if (!response.ok) throw new Error(String(response.status));
-      const body = await response.json();
-      setQuestions(body.questions);
-      setDegraded(body.status === "degraded");
-    } catch {
-      setError(t.study.error);
-    } finally {
-      setBusy(false);
+    sending.current = false;
+    const response = await postJson<{ questions: Question[]; status: string }>("/api/quiz", { n: size, lang, course });
+    if (response.ok) {
+      setQuestions(response.data.questions);
+      setDegraded(response.data.status === "degraded");
+    } else {
+      setProblem(response.problem);
     }
+    setBusy(false);
   }
 
   // Correction by code: compare the chosen option with the answer key.
   const choose = useCallback(
     (option: number) => {
-      if (!questions || chosen !== null || option >= questions[index].options.length) return;
+      if (!questions || done || option >= questions[index].options.length) return;
       const question = questions[index];
       setChosen(option);
       setAnswers((old) => [...old, { notion_id: question.notion_id, answer_index: question.answer_index, chosen_index: option }]);
     },
-    [questions, index, chosen],
+    [questions, index, done],
   );
 
   // Grade by code on the server (skipped questions are not graded), then show the results.
   const finish = useCallback(
     async (all: Answer[]) => {
-      const response = await fetch("/api/quiz/result", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ answers: all, course }),
-      });
-      setResult(response.ok ? await response.json() : { scores: {}, recorded: false });
+      if (sending.current) return; // a double Enter must not record the scores twice
+      sending.current = true;
+      setProblem(null);
+      const response = await postJson<Result>("/api/quiz/result", { answers: all, course });
+      if (response.ok) setResult(response.data);
+      else {
+        setProblem(response.problem);
+        sending.current = false; // "Try again" may send the same answers
+      }
     },
     [course],
   );
@@ -94,22 +97,23 @@ export default function QuizRunner({ lang, t, course, names, signedIn }: Props) 
 
   // Skip ("Passer"): no answer, no score, straight to the next question.
   const skip = useCallback(async () => {
-    if (!questions || chosen !== null || result || index >= questions.length) return;
+    if (!questions || done || result) return;
     const question = questions[index];
     const all = [...answers, { notion_id: question.notion_id, answer_index: question.answer_index, chosen_index: null }];
     setAnswers(all);
     if (index + 1 < questions.length) setIndex(index + 1);
     else await finish(all);
-  }, [questions, chosen, result, index, answers, finish]);
+  }, [questions, done, result, index, answers, finish]);
 
   // Keys 1 to 4 answer, P skips, Enter goes to the next question.
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
-      if (event.target instanceof HTMLButtonElement && event.key === "Enter") return; // native click
-      const option = Number(event.key) - 1;
-      if (option >= 0 && option <= 3) choose(option);
-      if (event.key === "p" || event.key === "P") skip();
-      if (event.key === "Enter") next();
+      const key = quizKey(event);
+      if (key?.kind === "answer") choose(key.option);
+      if (key?.kind === "skip") skip();
+      // On a focused button or link, Enter is already a click.
+      const onControl = event.target instanceof Element && event.target.closest("a, button") !== null;
+      if (key?.kind === "next" && !onControl) next();
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -118,8 +122,8 @@ export default function QuizRunner({ lang, t, course, names, signedIn }: Props) 
   if (!questions) {
     return (
       <section className="card quiz stack" style={{ justifyItems: "start" }}>
-        <p className="muted">{t.quiz.keys}</p>
-        <div className="row">
+        <p className="muted keyboard-only">{t.quiz.keys}</p>
+        <div className="row keyboard-only">
           <kbd>1</kbd>
           <kbd>2</kbd>
           <kbd>3</kbd>
@@ -142,12 +146,7 @@ export default function QuizRunner({ lang, t, course, names, signedIn }: Props) 
           <Icon name="quiz" />
           {busy ? t.quiz.loading : t.quiz.start}
         </button>
-        {error && (
-          <p className="callout callout-warn" role="alert">
-            <Icon name="alert" />
-            {error}
-          </p>
-        )}
+        {problem && <ProblemNote problem={problem} course={course} t={t} />}
       </section>
     );
   }
@@ -242,7 +241,7 @@ export default function QuizRunner({ lang, t, course, names, signedIn }: Props) 
                 type="button"
                 className={`option ${optionClass(i, chosen, question.answer_index)}`}
                 onClick={() => choose(i)}
-                disabled={chosen !== null}
+                disabled={done}
               >
                 <kbd>{i + 1}</kbd>
                 <span>{option}</span>
@@ -251,13 +250,14 @@ export default function QuizRunner({ lang, t, course, names, signedIn }: Props) 
             </li>
           ))}
         </ol>
-        {chosen === null && (
+        {!done && (
           <button type="button" className="btn btn-ghost btn-sm" onClick={skip} style={{ justifySelf: "start" }}>
             <Icon name="arrow" />
             {t.quiz.skip}
             <kbd>P</kbd>
           </button>
         )}
+        {problem && <ProblemNote problem={problem} course={course} t={t} onRetry={() => finish(answers)} />}
         <div aria-live="polite">
           {chosen !== null && (
             <div className="feedback">

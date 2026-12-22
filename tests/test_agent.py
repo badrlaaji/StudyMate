@@ -32,6 +32,7 @@ from agent.router import Route, fallback_route, route_message
 from agent.spring import fetch_weak_notions, post_score
 from course.courses import Course, Registry
 from course.notions import Catalog, KeyIdea, Notion
+from errors import AppError
 
 HITS = [
     {
@@ -147,9 +148,18 @@ def test_fallback_route(message, route, lang):
     )
 
 
-def test_route_message_uses_rules_when_llm_fails():
-    llm = fake_llm({Route: [RuntimeError("quota")]})
+def test_route_message_uses_rules_when_the_output_is_invalid():
+    llm = fake_llm({Route: [ValueError("no structured output")]})
     assert route_message("Quiz me please", llm=llm).route == "quiz"
+
+
+def test_route_message_without_llm_only_goes_on_for_the_plan():
+    error = AppError("quota", "429 twice")
+    llm = fake_llm({Route: [error, error, error]})
+    assert route_message("What should I review?", llm=llm).route == "plan"
+    for message in ("Quiz me please", "What is overfitting?"):
+        with pytest.raises(AppError, match="429 twice"):
+            route_message(message, llm=llm)
 
 
 def test_route_message_rewrites_the_query_in_the_book_language():
@@ -312,14 +322,17 @@ def run_graph(
     monkeypatch=None,
     course_id: str = "",
     token: str | None = "user-token",
+    indexed: bool = True,
 ) -> dict:
     """Run the compiled graph with fakes and return the /chat response."""
 
     async def fake_retrieve(question, engine, course, k, embedder):
         SEARCHED.append(f"{course}:{question}")
-        return HITS
+        return HITS if indexed else []
 
     async def fake_chunks(engine, course, pages, model):
+        if not indexed:
+            return []
         return [
             {"page": p, "chunk_index": 0, "text": f"text of page {p}"} for p in pages
         ]
@@ -414,6 +427,15 @@ def test_graph_answers_from_the_chosen_course_with_its_title(monkeypatch):
     assert SEARCHED == ["statistics:What is a regression line?"]
     assert 'textbook "Introductory Statistics 2e"' in PROMPTS[-1]
     assert response["course"] == "statistics" and response["status"] == "ok"
+
+
+@pytest.mark.parametrize("route", ["answer", "quiz"])
+def test_graph_says_when_the_course_is_not_indexed(monkeypatch, route):
+    # Without this, the LLM was called for nothing and the page said "not in the book".
+    answers = {Route: [Route(route=route, lang="en", search_query="q")]}
+    with pytest.raises(AppError, match="course.add data-science") as caught:
+        run_graph("What is overfitting?", answers, None, monkeypatch, indexed=False)
+    assert caught.value.code == "not_indexed"
 
 
 def test_graph_quiz_without_notions_for_the_course(monkeypatch):

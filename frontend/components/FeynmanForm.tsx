@@ -4,8 +4,10 @@ import Link from "next/link";
 import { useState } from "react";
 
 import Icon from "@/components/Icon";
+import ProblemNote from "@/components/ProblemNote";
 import type { Notion } from "@/lib/api";
 import { fmt, type Dict, type Lang } from "@/lib/i18n";
+import { postJson, type Problem } from "@/lib/request";
 
 type Result = {
   covered: string[];
@@ -37,36 +39,35 @@ export default function FeynmanForm({ notions, lang, t, course, initialNotion, e
   const [explanation, setExplanation] = useState("");
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<Result | null>(null);
-  const [error, setError] = useState("");
+  const [problem, setProblem] = useState<Problem | null>(null);
+  const [demoOnly, setDemoOnly] = useState(false); // demo: this text was not judged in advance
   const notion = notions.find((n) => n.id === notionId);
 
-  async function submit(event: React.FormEvent) {
-    event.preventDefault();
-    setBusy(true);
-    setError("");
+  function reset() {
     setResult(null);
-    try {
-      const response = await fetch("/api/feynman", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ notion_id: notionId, explanation, lang, course }),
-      });
-      if (response.status === 400 && examples) {
-        setError(t.demo.feynmanOnly);
-        return;
-      }
-      if (!response.ok) throw new Error(String(response.status));
-      setResult(await response.json());
-    } catch {
-      setError(t.study.error);
-    } finally {
-      setBusy(false);
-    }
+    setProblem(null);
+    setDemoOnly(false);
+  }
+
+  async function check() {
+    setBusy(true);
+    reset();
+    const response = await postJson<Result>("/api/feynman", { notion_id: notionId, explanation, lang, course });
+    if (response.ok) setResult(response.data);
+    else if (response.status === 400 && examples) setDemoOnly(true);
+    else setProblem(response.problem);
+    setBusy(false);
   }
 
   return (
     <div className="feynman">
-      <form onSubmit={submit} className="card stack">
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          check();
+        }}
+        className="card stack"
+      >
         {examples && examples.length > 0 && (
           <div className="suggestions">
             <span className="eyebrow">{t.demo.examples}</span>
@@ -78,8 +79,7 @@ export default function FeynmanForm({ notions, lang, t, course, initialNotion, e
                 onClick={() => {
                   setNotionId(example.notion_id);
                   setExplanation(example.explanation);
-                  setResult(null);
-                  setError("");
+                  reset();
                 }}
               >
                 <Icon name="spark" />
@@ -98,7 +98,7 @@ export default function FeynmanForm({ notions, lang, t, course, initialNotion, e
             value={notionId}
             onChange={(event) => {
               setNotionId(event.target.value);
-              setResult(null);
+              reset();
             }}
           >
             {notions.map((item) => (
@@ -144,13 +144,14 @@ export default function FeynmanForm({ notions, lang, t, course, initialNotion, e
 
       <section className="card stack" aria-labelledby="feedback-title" aria-live="polite" aria-busy={busy}>
         <h2 id="feedback-title">{t.feynman.resultTitle}</h2>
-        {error && (
+        {demoOnly && (
           <p className="callout callout-warn" role="alert">
             <Icon name="alert" />
-            {error}
+            {t.demo.feynmanOnly}
           </p>
         )}
-        {!result && !error && <p className="muted">{busy ? t.feynman.checking : t.feynman.resultEmpty}</p>}
+        {problem && <ProblemNote problem={problem} course={course} t={t} onRetry={check} />}
+        {!result && !problem && !demoOnly && <p className="muted">{busy ? t.feynman.checking : t.feynman.resultEmpty}</p>}
         {result && <Feedback result={result} t={t} signedIn={signedIn} />}
       </section>
     </div>

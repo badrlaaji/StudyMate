@@ -1,10 +1,12 @@
-"""Step 0 checks: torch CPU, e5, Postgres + pgvector, Gemini structured output.
+"""Is this computer ready? torch CPU, e5, Postgres, course index, Gemini, Spring.
 
-Usage: uv run python -m scripts.check_env [torch|e5|db|gemini|all]
+Usage: uv run python -m scripts.check_env [torch|e5|db|index|gemini|spring|all]
+Every check runs even if another one fails; the exit code is 1 if one failed.
 """
 
 import asyncio
 import sys
+from collections.abc import Callable
 from urllib.parse import parse_qsl, urlsplit, urlunsplit
 
 from pydantic import BaseModel
@@ -100,16 +102,65 @@ def check_gemini() -> None:
     raise RuntimeError("Structured output failed with every method.")
 
 
-CHECKS = {"torch": check_torch, "e5": check_e5, "db": check_db, "gemini": check_gemini}
+async def count_indexed() -> dict[str, int]:
+    """Stored chunks per course for the embedding model of .env."""
+    from rag.embeddings import model_name
+    from rag.store import chunk_counts, get_engine
+
+    engine = get_engine()
+    try:
+        return await chunk_counts(engine, model_name())
+    finally:
+        await engine.dispose()
 
 
-def main(names: list[str]) -> None:
-    """Run the requested checks (all by default)."""
-    selected = list(CHECKS) if not names or names == ["all"] else names
+def check_index() -> None:
+    """Say which courses can be searched, and how to index the others."""
+    from course.courses import load_registry
+
+    counts = asyncio.run(count_indexed())
+    for course in load_registry().courses:
+        command = f"not indexed: run uv run python -m course.add {course.id}"
+        found = counts.get(course.id, 0)
+        print(f"  {course.id}: {f'{found} passages' if found else command}")
+    if not counts:
+        raise RuntimeError("No course is indexed: the agent cannot answer.")
+
+
+def check_spring() -> None:
+    """Call the public health route of the account service (Spring Boot)."""
+    import httpx
+
+    url = get_env("SPRING_URL", "http://localhost:8080")
+    print(url, httpx.get(f"{url}/api/health", timeout=5.0).raise_for_status().json())
+
+
+CHECKS = {
+    "torch": check_torch,
+    "e5": check_e5,
+    "db": check_db,
+    "index": check_index,
+    "gemini": check_gemini,
+    "spring": check_spring,
+}
+
+
+def main(names: list[str], checks: dict[str, Callable[[], None]] = CHECKS) -> int:
+    """Run the requested checks (all by default); return how many failed."""
+    selected = list(checks) if not names or names == ["all"] else names
+    failed = []
     for name in selected:
         print(f"== {name}")
-        CHECKS[name]()
+        try:
+            checks[name]()
+        except Exception as error:  # report it, then go on with the other checks
+            print(f"FAILED: {type(error).__name__}: {error}")
+            failed.append(name)
+    done = len(selected) - len(failed)
+    to_fix = f", to fix: {', '.join(failed)}" if failed else ""
+    print(f"== {done}/{len(selected)} checks passed{to_fix}")
+    return len(failed)
 
 
 if __name__ == "__main__":
-    main(sys.argv[1:])
+    sys.exit(1 if main(sys.argv[1:]) else 0)

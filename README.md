@@ -56,6 +56,9 @@ honest feedback on what they have actually understood.
 - **Library** (`/library`): one card per course (PDF, indexed passages, notions); **upload
   a textbook PDF** and choose its chapters; switch course from the sidebar. Each course has
   its own index, notions and scores.
+- **Clear failures**: a missing or refused Gemini key, a used-up quota, a sleeping database, a
+  course that is not indexed or a stopped service each have their own message, the command
+  that fixes it and a "Try again" button that keeps the question.
 - **Bilingual**: French questions are rewritten into a search query in the book's language;
   the interface switches between English and French. Light and dark themes.
 
@@ -269,14 +272,21 @@ Windows, PowerShell, Python 3.13 with [uv](https://docs.astral.sh/uv/), Node 22,
 
 ```powershell
 uv venv --python 3.13
-uv pip install torch==2.14.1 --index-url https://download.pytorch.org/whl/cpu
+uv pip install torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu
 uv pip install -r requirements.txt -r requirements-dev.txt
 Copy-Item .env.example .env              # Gemini key, Neon connection strings, JWT_SECRET
-uv run python -m scripts.check_env all
+cd frontend; npm ci; cd ..
 uv run python -m course.add data-science # download + index (its notions are in the repo)
 uv run python -m course.add statistics
-.\scripts\dev.ps1                        # API :8000, Spring :8080, web :3000
+.\scripts\dev.ps1                        # API :8000, Spring :8080, web :3000, then the browser
 ```
+
+`dev.ps1` first lists what is missing (`.env`, packages), then waits until each service answers.
+To update an existing copy: `git pull`, then both `uv pip install` lines and `npm ci` again.
+
+**If something does not work**, the page says what and gives the command to run; the Library
+page shows the state of each service. `uv run python -m scripts.check_env all` runs every check
+from a terminal (`torch`, `e5`, `db`, `index`, `gemini`, `spring`, one by one if you name it).
 
 With Docker: `docker compose -f infra/docker-compose.yml up --build` (PostgreSQL + pgvector,
 API, Spring, web). Download the PDFs on the host (`uv run python -m scripts.download_book <id>`),
@@ -314,7 +324,7 @@ measured progress in [JOURNAL.md](JOURNAL.md).
 - Hand detection: [MediaPipe Tasks](https://github.com/google-ai-edge/mediapipe) (Apache 2.0);
   the WASM runtime is served by the app, the model is downloaded from Google's model host. A
   Content-Security-Policy (`connect-src 'self' https://storage.googleapis.com`) blocks the
-  usage statistics MediaPipe 1.1.0 sends to Google, found while testing.
+  usage statistics MediaPipe sends to Google, found while testing.
 
 The book PDFs are downloaded locally and never stored in this repository.
 

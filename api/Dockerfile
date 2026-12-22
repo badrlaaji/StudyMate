@@ -11,7 +11,7 @@ WORKDIR /app
 
 # torch first, from the CPU index (the PyPI Linux wheel pulls CUDA), then the lock.
 COPY requirements.txt .
-RUN pip install torch==2.14.1 --index-url https://download.pytorch.org/whl/cpu \
+RUN pip install torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu \
     && pip install -r requirements.txt
 
 # Bake the embedding model into the image: no download when the container starts.
@@ -23,7 +23,7 @@ RUN python -c "import os; from sentence_transformers import SentenceTransformer;
     && chmod -R a+rX /opt/hf
 ENV HF_HUB_OFFLINE=1
 
-COPY config.py ./
+COPY config.py errors.py ./
 COPY agent/ agent/
 COPY api/ api/
 COPY course/ course/

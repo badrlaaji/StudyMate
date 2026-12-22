@@ -14,7 +14,7 @@ from agent.review import due_ids, review_schedule
 from agent.spring import fetch_history, fetch_weak_notions
 from course.notions import Catalog, Notion
 from rag.embeddings import model_name
-from rag.store import chunks_for_pages
+from rag.store import chunks_for_pages, not_indexed
 
 QUIZ_SIZE = 3
 PAGES_PER_NOTION = 2  # text sent to the LLM: the first pages of each notion
@@ -137,5 +137,7 @@ async def build_quiz(
     first = quiz_order(due_ids(schedule), weak_ids)
     notions = pick_notions(first, catalog, n, rng or random.Random())
     texts = await page_texts(engine, course, notions)
+    if not texts:
+        raise not_indexed(course)
     questions = await asyncio.to_thread(make_quiz, notions, texts, lang, llm)
     return questions, weak is None

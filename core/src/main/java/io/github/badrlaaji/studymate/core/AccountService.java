@@ -3,6 +3,7 @@ package io.github.badrlaaji.studymate.core;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Locale;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.jwt.JwsHeader;
@@ -34,10 +35,14 @@ public class AccountService {
     public Account register(AuthRequest request) {
         String email = normalize(request.email());
         if (users.existsByEmail(email)) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "This email already has an account.");
+            throw emailTaken();
         }
-        AppUser user = users.save(new AppUser(email, passwords.encode(request.password()), Instant.now()));
-        return Account.of(user);
+        try {
+            AppUser user = users.save(new AppUser(email, passwords.encode(request.password()), Instant.now()));
+            return Account.of(user);
+        } catch (DataIntegrityViolationException e) { // two sign-ups at the same time: the database decides
+            throw emailTaken();
+        }
     }
 
     /** Check the password and issue a token; the same 401 whether the email or the password is wrong. */
@@ -61,6 +66,10 @@ public class AccountService {
         JwsHeader header = JwsHeader.with(MacAlgorithm.HS256).build();
         String token = encoder.encode(JwtEncoderParameters.from(header, claims)).getTokenValue();
         return new TokenResponse(token, expiresAt, user.getId(), user.getEmail());
+    }
+
+    private static ResponseStatusException emailTaken() {
+        return new ResponseStatusException(HttpStatus.CONFLICT, "This email already has an account.");
     }
 
     static String normalize(String email) {

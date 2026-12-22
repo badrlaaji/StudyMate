@@ -9,6 +9,7 @@ import Icon from "@/components/Icon";
 import LangToggle from "@/components/LangToggle";
 import NavLinks from "@/components/NavLinks";
 import { isDemo } from "@/lib/demo";
+import { colon } from "@/lib/i18n";
 import { getSession } from "@/lib/lang";
 
 import "./globals.css";
@@ -58,7 +59,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               {course && (
                 <p>
                   {t.footer.content}
-                  {lang === "fr" ? " : " : ": "}
+                  {colon(lang)}
                   <a href={course.book_url}>{course.title}</a>, {course.attribution}, {course.license}.
                 </p>
               )}
@@ -86,6 +87,11 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               </p>
             )}
             {children}
+            {accounts && account && (
+              <div className="account-mobile">
+                <AccountMenu email={account.email} t={t} />
+              </div>
+            )}
           </main>
           <NavLinks t={t} variant="tabbar" />
         </div>

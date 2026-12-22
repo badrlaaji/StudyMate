@@ -5,13 +5,15 @@ import { useRouter } from "next/navigation";
 
 import Icon from "@/components/Icon";
 import { fmt, type Dict } from "@/lib/i18n";
+import { forgetAllThreads } from "@/lib/thread";
 
 // Signed in: who, and a sign-out button (the server clears the HttpOnly cookie). Else a link.
 export default function AccountMenu({ email, t }: { email: string | null; t: Dict }) {
   const router = useRouter();
 
   async function signOut() {
-    await fetch("/api/auth/logout", { method: "POST" });
+    await fetch("/api/auth/logout", { method: "POST" }).catch(() => null);
+    forgetAllThreads(window.sessionStorage); // the next person must not read this conversation
     router.refresh();
   }
 

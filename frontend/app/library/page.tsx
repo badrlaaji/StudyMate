@@ -1,8 +1,10 @@
 import CourseJob from "@/components/CourseJob";
 import Icon from "@/components/Icon";
 import OpenCourse from "@/components/OpenCourse";
+import ProblemNote from "@/components/ProblemNote";
+import ServiceStatus from "@/components/ServiceStatus";
 import UploadCourse from "@/components/UploadCourse";
-import type { Course } from "@/lib/api";
+import { getHealth, type Course } from "@/lib/api";
 import { isDemo } from "@/lib/demo";
 import { fmt, type Dict } from "@/lib/i18n";
 import { getSession } from "@/lib/lang";
@@ -15,11 +17,9 @@ export default async function LibraryPage() {
         <h1>{t.library.title}</h1>
         <p className="lede">{t.library.lede}</p>
       </header>
+      {!isDemo() && <ServiceStatus health={await getHealth()} t={t} />}
       {courses.length === 0 && (
-        <p className="callout callout-warn" role="alert">
-          <Icon name="alert" />
-          {t.study.error}
-        </p>
+        <ProblemNote problem="api" t={t} />
       )}
       <ul className="courses" style={{ listStyle: "none", padding: 0, margin: 0 }}>
         {courses.map((item) => (

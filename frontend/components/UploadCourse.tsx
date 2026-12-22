@@ -6,6 +6,7 @@ import { useState } from "react";
 import CourseJob from "@/components/CourseJob";
 import Icon from "@/components/Icon";
 import { fmt, type Dict } from "@/lib/i18n";
+import { postJson, request, type Problem } from "@/lib/request";
 
 // Same limits as course/upload.py (MAX_UPLOAD_MB, MAX_STUDY_PAGES).
 const MAX_MB = 100;
@@ -43,6 +44,11 @@ export default function UploadCourse({ t }: { t: Dict }) {
   const [courseId, setCourseId] = useState<string | null>(null);
   const L = t.library;
 
+  // A known problem (API stopped, database down) has its own text.
+  function failureText(problem: Problem, otherwise: string): string {
+    return problem === "unknown" ? otherwise : t.problems.texts[problem];
+  }
+
   async function send(file: File | undefined) {
     if (!file) return;
     setError("");
@@ -57,21 +63,19 @@ export default function UploadCourse({ t }: { t: Dict }) {
     setBusy(true);
     setFileName(file.name);
     try {
-      const response = await fetch("/api/uploads", {
+      const response = await request<Upload>("/api/uploads", {
         method: "POST",
         headers: { "content-type": "application/pdf" },
         body: file,
       });
-      if (!response.ok) throw new Error(String(response.status));
-      const body: Upload = await response.json();
+      if (!response.ok) return setError(failureText(response.problem, L.uploadError));
+      const body = response.data;
       setUpload(body);
       setTitle(body.title || file.name.replace(/\.pdf$/i, ""));
       setByPages(body.chapters.length === 0);
       setChosen([]);
       setFirst(1);
       setLast(Math.min(body.pages, 20));
-    } catch {
-      setError(L.uploadError);
     } finally {
       setBusy(false);
     }
@@ -97,26 +101,19 @@ export default function UploadCourse({ t }: { t: Dict }) {
     setBusy(true);
     setError("");
     try {
-      const response = await fetch("/api/courses", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          upload_id: upload.upload_id,
-          title: title.trim(),
-          book_lang: bookLang,
-          license,
-          attribution: attribution.trim(),
-          chapters: byPages ? [] : chosen,
-          pages: byPages ? [first, last] : [],
-          rights,
-        }),
+      const response = await postJson<{ id: string }>("/api/courses", {
+        upload_id: upload.upload_id,
+        title: title.trim(),
+        book_lang: bookLang,
+        license,
+        attribution: attribution.trim(),
+        chapters: byPages ? [] : chosen,
+        pages: byPages ? [first, last] : [],
+        rights,
       });
-      const body = await response.json();
-      if (!response.ok) throw new Error(typeof body.detail === "string" ? body.detail : L.uploadError);
-      setCourseId(body.id);
+      if (!response.ok) return setError(failureText(response.problem, response.detail || L.uploadError));
+      setCourseId(response.data.id);
       router.refresh(); // the new course card appears in the library
-    } catch (failure) {
-      setError(failure instanceof Error ? failure.message : L.uploadError);
     } finally {
       setBusy(false);
     }

@@ -5,6 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
 from config import get_env
 from course.courses import load_registry
+from errors import AppError
 from rag.embeddings import DIM
 
 SCHEMA_SQL = [
@@ -109,6 +110,23 @@ async def count_chunks(engine: AsyncEngine, course: str, model: str) -> int:
             {"course": course, "model": model},
         )
         return result.scalar_one()
+
+
+async def chunk_counts(engine: AsyncEngine, model: str) -> dict[str, int]:
+    """Stored chunks per course for one embedding model (absent = not indexed)."""
+    query = text(
+        "SELECT course_id, count(*) FROM chunks WHERE embedding_model = :model "
+        "GROUP BY course_id"
+    )
+    async with engine.connect() as conn:
+        result = await conn.execute(query, {"model": model})
+        return {course: count for course, count in result}
+
+
+def not_indexed(course: str) -> AppError:
+    """The error to raise when the search finds no chunk at all for a course."""
+    command = f"uv run python -m course.add {course}"
+    return AppError("not_indexed", f"{course} is not indexed yet: run {command}")
 
 
 async def search(

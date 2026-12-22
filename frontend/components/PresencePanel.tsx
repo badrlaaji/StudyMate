@@ -191,7 +191,7 @@ export default function PresencePanel({ t, course, canSave }: Props) {
             <input type="checkbox" checked={useCamera} onChange={(e) => setUseCamera(e.target.checked)} />
             {t.presence.camera}
           </label>
-          <p className="hint">{t.presence.privacy}</p>
+          {useCamera && <p className="hint">{t.presence.privacy}</p>}
           <button type="button" className="btn btn-primary" onClick={begin} style={{ justifySelf: "start" }}>
             <Icon name="arrow" />
             {t.presence.start}
@@ -234,7 +234,7 @@ export default function PresencePanel({ t, course, canSave }: Props) {
           </span>
         </p>
       )}
-      <p className="gesture-message" aria-live="polite">
+      <p className={running ? "gesture-message" : "presence-message"} aria-live="polite">
         {running ? t.presence.states[presence.state] : ""} {message}
       </p>
     </section>

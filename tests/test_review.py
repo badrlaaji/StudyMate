@@ -130,14 +130,14 @@ def test_build_quiz_asks_due_notions_before_weak_ones(monkeypatch):
 
     asked = []
 
-    async def no_pages(engine, course, notions):
-        return {}
+    async def fake_texts(engine, course, notions):
+        return {290: "text"}
 
     def fake_make_quiz(notions, texts, lang, llm):
         asked.extend(notion.id for notion in notions)
         return []
 
-    monkeypatch.setattr("agent.quiz.page_texts", no_pages)
+    monkeypatch.setattr("agent.quiz.page_texts", fake_texts)
     monkeypatch.setattr("agent.quiz.make_quiz", fake_make_quiz)
     http = spring(fake_spring)
     questions, degraded = asyncio.run(

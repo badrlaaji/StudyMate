@@ -60,6 +60,19 @@ async function getDemo<T>(path: string, fallback: T): Promise<T> {
   return reply.status === 200 ? (reply.body as T) : fallback;
 }
 
+// Which services answer; null when the API itself is down.
+export type Health = { status: string; database: boolean; spring: boolean; llm: boolean };
+
+export function getHealth(): Promise<Health | null> {
+  return getJson("/health", null);
+}
+
+// A course the agent cannot search yet, said before the first question (null = ready).
+export function courseProblem(course: Course): "database" | "not_indexed" | null {
+  if (course.chunks === null) return "database";
+  return course.chunks === 0 && !course.uploaded ? "not_indexed" : null;
+}
+
 export function getCourses(lang: string): Promise<Course[]> {
   return getJson(`/courses?lang=${lang}`, []);
 }

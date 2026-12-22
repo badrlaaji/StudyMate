@@ -37,7 +37,7 @@ async function forward(request: Request, context: Context): Promise<Response> {
     const body = response.status === 204 ? null : response.body;
     return new Response(body, { status: response.status, headers: { "content-type": type } });
   } catch {
-    return Response.json({ detail: "API unavailable" }, { status: 502 });
+    return Response.json({ code: "api", detail: "API unavailable" }, { status: 502 });
   }
 }
 

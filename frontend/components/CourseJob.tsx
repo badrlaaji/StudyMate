@@ -5,7 +5,9 @@ import { useEffect, useState } from "react";
 
 import Icon from "@/components/Icon";
 import OpenCourse from "@/components/OpenCourse";
+import ProblemNote from "@/components/ProblemNote";
 import type { Dict } from "@/lib/i18n";
+import { request, type Problem } from "@/lib/request";
 
 const STEPS = ["queued", "indexing", "drafting", "ready"] as const;
 const RUNNING = new Set(["queued", "indexing", "drafting"]);
@@ -32,15 +34,16 @@ export default function CourseJob({
   const router = useRouter();
   const [state, setState] = useState(initialState);
   const [detail, setDetail] = useState(initialDetail);
+  const [problem, setProblem] = useState<Problem | null>(null);
   const L = t.library;
 
   // Ask the API every 2 s while the course is being processed.
   useEffect(() => {
     if (!RUNNING.has(state)) return;
     const timer = setInterval(async () => {
-      const response = await fetch(`/api/courses/${courseId}/status`);
-      if (!response.ok) return;
-      const body = await response.json();
+      const response = await request<{ state: string; detail: string }>(`/api/courses/${courseId}/status`);
+      if (!response.ok) return; // the API may be restarting: ask again in 2 s
+      const body = response.data;
       setDetail(body.detail);
       if (body.state !== state) {
         setState(body.state);
@@ -51,13 +54,15 @@ export default function CourseJob({
   }, [state, courseId, router]);
 
   async function retry() {
-    const response = await fetch(`/api/courses/${courseId}/retry`, { method: "POST" });
+    const response = await request(`/api/courses/${courseId}/retry`, { method: "POST" });
+    setProblem(response.ok ? null : response.problem);
     if (response.ok) setState("queued");
   }
 
   async function remove() {
     if (!window.confirm(L.confirmDelete)) return;
-    const response = await fetch(`/api/courses/${courseId}`, { method: "DELETE" });
+    const response = await request(`/api/courses/${courseId}`, { method: "DELETE" });
+    setProblem(response.ok ? null : response.problem);
     if (response.ok) router.refresh();
   }
 
@@ -96,6 +101,7 @@ export default function CourseJob({
           {L.readyText}
         </p>
       )}
+      {problem && <ProblemNote problem={problem} course={courseId} t={t} />}
       <div className="row">
         {state === "ready" && showOpen && <OpenCourse course={courseId} label={L.open} />}
         {state === "failed" && (

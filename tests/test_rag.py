@@ -17,6 +17,7 @@ from rag.embeddings import (
     with_prefix,
 )
 from rag.store import (
+    chunk_counts,
     chunks_for_pages,
     count_chunks,
     create_schema,
@@ -137,7 +138,7 @@ def unit(index: int) -> list[float]:
     return vector
 
 
-async def store_roundtrip() -> tuple[int, list[dict], list[dict]]:
+async def store_roundtrip() -> tuple[int, dict, list[dict], list[dict]]:
     """Store 3 chunks for a test model, search near the second one, clean up."""
     engine = get_engine(TEST_DB)
     try:
@@ -150,19 +151,21 @@ async def store_roundtrip() -> tuple[int, list[dict], list[dict]]:
         # Another course with the same vectors must not show up in the search.
         await replace_chunks(engine, "other-course", "test-model", chunks, vectors)
         stored = await count_chunks(engine, "test-course", "test-model")
+        counts = await chunk_counts(engine, "test-model")
         hits = await search(engine, unit(1), "test-course", "test-model", k=10)
         pages = await chunks_for_pages(engine, "test-course", [300, 301], "test-model")
         for course in ("test-course", "other-course"):
             await replace_chunks(engine, course, "test-model", [], [])
-        return stored, hits, pages
+        return stored, counts, hits, pages
     finally:
         await engine.dispose()
 
 
 @needs_db
 def test_store_replaces_and_returns_nearest_first():
-    stored, hits, pages = asyncio.run(store_roundtrip())
+    stored, counts, hits, pages = asyncio.run(store_roundtrip())
     assert stored == 3  # replace, not append
+    assert counts == {"test-course": 3, "other-course": 3}
     assert len(hits) == 3  # only the chunks of the searched course
     assert [c["page"] for c in pages] == [300, 301]  # quiz texts: one course only
     assert hits[0]["page"] == 301

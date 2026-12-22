@@ -23,6 +23,7 @@ from agent.spring import fetch_weak_notions
 from course.courses import Registry, get_course
 from course.notions import Catalog
 from rag.retrieve import retrieve
+from rag.store import not_indexed
 
 MAX_ATTEMPTS = 2  # first answer + 1 retry, then not_found (D5)
 
@@ -78,7 +79,10 @@ def build_graph(
 
     async def retrieve_node(state: ChatState) -> dict:
         query = state.search_query or state.message
-        return {"hits": await retrieve(query, engine, state.course, TOP_K, embedder)}
+        hits = await retrieve(query, engine, state.course, TOP_K, embedder)
+        if not hits:  # the closest chunks always exist, unless the course has none
+            raise not_indexed(state.course)
+        return {"hits": hits}
 
     async def generate_node(state: ChatState) -> dict:
         retry = state.attempts > 0

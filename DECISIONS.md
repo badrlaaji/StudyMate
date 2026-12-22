@@ -412,3 +412,23 @@ Format : contexte, options, choix, pourquoi (5 lignes max par décision).
 
 ### S20-2 Dire pourquoi la caméra ne marche pas
 - `lib/camera.ts` traduit l'erreur du navigateur (nom `DOMException` de la spec getUserMedia) en 5 cas : adresse non sécurisée (la caméra exige localhost ou HTTPS), refusée, occupée (une autre appli la tient, fréquent sous Windows), absente, modèle. Fonction pure, testée sans caméra. Écarté : un message unique, qui ne permettait pas de diagnostiquer la panne vue sur le PC.
+
+## Étape 21 — Mise à jour et fiabilité (v2.1)
+
+### S21-1 Mettre à jour, avec 10 jours de recul
+- Les versions étaient figées, mais l'audit a trouvé des failles connues : 10 CVE dans pypdf 6.21.1 (qui lit les PDF importés), une critique dans Vite, 7 dans Next.js. Choix : versions publiées depuis au moins 10 jours (`uv --exclude-newer`), pour laisser le temps de repérer un paquet piégé. Corrigé en montant : `orjson` (4 failles sans correctif) n'est plus installé, remplacé en amont par `meteorjson`. Il reste, en dev seulement, `diskcache` et `pillow` (via ragas et mlflow), sans version corrigée.
+
+### S21-2 Prouver que la mise à jour ne change pas la qualité
+- pypdf passe de 6 à 7 (version majeure) : le texte des 111 pages a été comparé avant et après, 0 page différente. C'est nécessaire, car le texte est dans les prompts : un seul caractère changé rendrait les 112 réponses enregistrées inutilisables. Écartés : TypeScript 7, Vite 8 et Spring Boot 4.2 (versions majeures ou mineures récentes, sans gain ici).
+
+### S21-3 Un code par panne, le texte dans l'interface
+- Avant : toute erreur affichait « le quota est peut-être saturé », même une clé absente ou une base éteinte ; impossible de se dépanner. Choix : `AppError(code, message)` côté Python, l'API renvoie `{code, detail}` en 503, `lib/request.ts` le lit, et l'interface affiche un texte FR/EN, la commande qui répare et « Réessayer ». Constaté en vrai : Gemini répond 400 (et non 401) à une mauvaise clé, donc on lit aussi le texte de l'erreur.
+
+### S21-4 Ne pas attendre pour rien
+- Une minute d'attente puis un second essai ne servent que pour un 429 ou un 5xx. Clé refusée, modèle inconnu ou réseau coupé : erreur immédiate. Si le routeur n'a plus de LLM, seul le plan de révision continue (il n'en a pas besoin) ; les autres routes s'arrêtent au lieu d'attendre une seconde minute.
+
+### S21-5 Un cours non indexé n'est pas une réponse « absente du livre »
+- La recherche renvoie toujours les passages les plus proches ; zéro passage veut donc dire « rien d'indexé ». Avant, l'agent appelait le LLM sans texte et concluait « absent de ce cours », ce qui est faux. Maintenant : erreur `not_indexed` avec la commande.
+
+### S21-6 Conversation dans l'onglet seulement
+- `sessionStorage` : la conversation survit à un passage par le quiz, disparaît à la fermeture de l'onglet et à la déconnexion. Écartés : `localStorage` (reste sur un PC partagé) et la base (donnée personnelle de plus à protéger).

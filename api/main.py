@@ -7,6 +7,7 @@ Every endpoint takes an optional course id (course/courses.json); none = default
 
 import asyncio
 import logging
+import socket
 import uuid
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
@@ -15,10 +16,11 @@ from typing import Annotated
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import FileResponse, JSONResponse
 from sqlalchemy import text
-from sqlalchemy.exc import ProgrammingError
+from sqlalchemy.exc import DBAPIError
 
 from agent.feynman import evaluate_explanation
 from agent.graph import build_graph, to_response
+from agent.llm import has_llm_key, is_offline
 from agent.plan import PLAN_SIZE, build_plan
 from agent.quiz import answer_status, build_quiz, notion_scores
 from agent.review import review_schedule
@@ -62,13 +64,14 @@ from course.courses import (
 )
 from course.notions import Catalog, Notion, load_catalog
 from rag.embeddings import load_model, model_name
-from rag.store import count_chunks, get_engine
+from rag.store import chunk_counts, get_engine
 
 logging.basicConfig(level=logging.INFO)
 CourseQuery = Annotated[str | None, Query(pattern=COURSE_ID_PATTERN)]
-INDEX_HINT = (
-    "Database query failed: is the course indexed? Run python -m rag.ingest <course>."
-)
+INDEX_HINT = "No index yet: run uv run python -m course.add <course>."
+DATABASE_HINT = "The database does not answer: check DATABASE_URL in .env."
+UNDEFINED_TABLE = "42P01"  # PostgreSQL: the chunks table was never created
+UNREACHABLE = (ConnectionError, socket.gaierror, TimeoutError)  # refused, no such host
 
 
 def load_catalogs(registry: Registry) -> dict[str, Catalog]:
@@ -100,21 +103,39 @@ async def lifespan(app: FastAPI):
     await app.state.engine.dispose()
 
 
-app = FastAPI(title="StudyMate API", version="1.2.0", lifespan=lifespan)
+app = FastAPI(title="StudyMate API", version="2.1.0", lifespan=lifespan)
 app.include_router(uploads_router)
 
 
+def problem(status: int, code: str, detail: str) -> JSONResponse:
+    """An error body: "code" for the web page, "detail" for people."""
+    return JSONResponse(status_code=status, content={"code": code, "detail": detail})
+
+
 @app.exception_handler(RuntimeError)
-async def llm_unavailable(request: Request, error: RuntimeError) -> JSONResponse:
-    """LLM down twice in a row (quota or overload): a clear 503, not a crash."""
-    return JSONResponse(status_code=503, content={"detail": str(error)})
+async def known_failure(request: Request, error: RuntimeError) -> JSONResponse:
+    """LLM or index not ready (errors.py): a clear 503 with its code, not a crash."""
+    logging.error("%s: %s", request.url.path, error)
+    return problem(503, getattr(error, "code", "unknown"), str(error))
 
 
-@app.exception_handler(ProgrammingError)
-async def index_missing(request: Request, error: ProgrammingError) -> JSONResponse:
-    """Missing table (book not indexed yet): a 503 with the fix, not a bare 500."""
+@app.exception_handler(DBAPIError)
+async def database_failure(request: Request, error: DBAPIError) -> JSONResponse:
+    """SQL error: the index is missing (no table), or the database refuses us."""
     logging.error("SQL error: %s", error.orig)
-    return JSONResponse(status_code=503, content={"detail": INDEX_HINT})
+    if getattr(error.orig, "sqlstate", None) == UNDEFINED_TABLE:
+        return problem(503, "not_indexed", INDEX_HINT)
+    return problem(503, "database", DATABASE_HINT)
+
+
+async def database_unreachable(request: Request, error: Exception) -> JSONResponse:
+    """No connection at all: asyncpg raises plain system errors, not SQL ones."""
+    logging.error("Database unreachable: %s", error)
+    return problem(503, "database", DATABASE_HINT)
+
+
+for error_type in UNREACHABLE:
+    app.add_exception_handler(error_type, database_unreachable)
 
 
 def bearer(request: Request) -> str | None:
@@ -150,10 +171,13 @@ def find_notion(catalog: Catalog, notion_id: str) -> Notion:
     raise HTTPException(status_code=404, detail=f"Unknown notion: {notion_id}")
 
 
-async def indexed_chunks(request: Request, course_id: str) -> int | None:
-    """Chunks stored for a course; None if the database cannot tell."""
+async def indexed_chunks(request: Request) -> dict[str, int] | None:
+    """Chunks stored per course; None if the database cannot tell."""
     try:
-        return await count_chunks(request.app.state.engine, course_id, model_name())
+        return await chunk_counts(request.app.state.engine, model_name())
+    except DBAPIError as error:
+        missing = getattr(error.orig, "sqlstate", None) == UNDEFINED_TABLE
+        return {} if missing else None  # no table yet = nothing indexed
     except Exception:  # database down: the library still lists the courses
         return None
 
@@ -172,6 +196,7 @@ async def health(request: Request) -> dict:
         "status": "ok" if database else "degraded",
         "database": database,
         "spring": spring,
+        "llm": has_llm_key() or is_offline(),
     }
 
 
@@ -179,6 +204,7 @@ async def health(request: Request) -> dict:
 async def courses(request: Request, lang: Lang = "en") -> list[dict]:
     """The course library, with what is ready for each course."""
     registry = request.app.state.registry
+    counts = await indexed_chunks(request)
     rows = []
     for course in registry.courses:
         catalog = request.app.state.catalogs.get(course.id)
@@ -194,7 +220,7 @@ async def courses(request: Request, lang: Lang = "en") -> list[dict]:
                 "book_url": course.book_url,
                 "default": course.id == registry.default,
                 "pdf": pdf_path(course.id).exists(),
-                "chunks": await indexed_chunks(request, course.id),
+                "chunks": None if counts is None else counts.get(course.id, 0),
                 "notions": len(catalog.notions) if catalog else 0,
                 "validated": bool(catalog and catalog.validated),
                 "uploaded": course.uploaded,

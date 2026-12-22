@@ -20,3 +20,13 @@ describe("next review label", () => {
     expect(Object.keys(DICTS.fr.reviews)).toEqual(Object.keys(DICTS.en.reviews));
   });
 });
+
+describe("dictionaries", () => {
+  // "a.b.c" for every text, to compare the two languages.
+  const paths = (value: object, prefix = ""): string[] =>
+    Object.entries(value).flatMap(([key, child]) => (typeof child === "string" ? [prefix + key] : paths(child, `${prefix}${key}.`)));
+
+  it("have the same texts in English and in French", () => {
+    expect(paths(DICTS.fr).sort()).toEqual(paths(DICTS.en).sort());
+  });
+});

@@ -79,10 +79,10 @@
     "openPage": "Open page {page}",
     "you": "You",
     "assistant": "StudyMate",
-    "error": "StudyMate can't answer right now. The free Gemini quota may be busy: try again in a minute.",
     "goQuiz": "Open the quiz",
     "plan": "Your revision plan",
-    "noPlan": "Nothing to review yet."
+    "noPlan": "Nothing to review yet.",
+    "clear": "New conversation"
   },
   "reader": {
     "title": "Book",
@@ -288,7 +288,7 @@
     "working": "Please wait…"
   },
   "presence": {
-    "title": "Study session",
+    "title": "Presence mode: study session",
     "lede": "Estimated study time: counted while you study, paused when you leave the screen or the tab.",
     "start": "Start a session",
     "stop": "Stop",
@@ -306,7 +306,7 @@
     },
     "trophy": "Trophy unlocked: {name}",
     "cameraError": "Camera unavailable: the timer still works without it.",
-    "signIn": "Sign in to record your study time.",
+    "signIn": "Sign in to use presence mode: your study time is saved in your account.",
     "stopped": "Session saved: {time}.",
     "notSaved": "Not saved: the service is unavailable."
   },
@@ -348,5 +348,32 @@
   "quizSize": {
     "label": "Questions",
     "hint": "With 5 questions, a perfect quiz earns the Flawless trophy."
+  },
+  "problems": {
+    "retry": "Try again",
+    "texts": {
+      "api": "The StudyMate API does not answer. Start the three services from the project folder, then try again:",
+      "database": "The database does not answer. Check DATABASE_URL in .env and your connection, then test it:",
+      "not_indexed": "This course is not indexed yet: the agent has no page to read. Run this command once:",
+      "llm_key": "The Gemini key is missing or refused. Set GOOGLE_API_KEY in .env, restart the API, then test it:",
+      "llm_network": "Gemini cannot be reached. Check your Internet connection, then try again.",
+      "quota": "The free Gemini quota is used up. Try again in a minute; if it is the daily quota, it comes back at midnight Pacific time.",
+      "overload": "Gemini is overloaded right now. Try again in a minute.",
+      "llm": "Gemini refused the request. Check LLM_MODEL in .env; the details are in the API window.",
+      "unknown": "Something unexpected went wrong. The details are in the API window."
+    }
+  },
+  "services": {
+    "allUp": "Every service is ready",
+    "someDown": "A service is not ready",
+    "up": "is ready",
+    "api": "The API",
+    "apiDown": "does not answer: run .\\scripts\\dev.ps1.",
+    "database": "The database",
+    "databaseDown": "does not answer: check DATABASE_URL in .env.",
+    "llm": "Gemini",
+    "llmDown": "has no key: set GOOGLE_API_KEY in .env, then restart the API.",
+    "spring": "The account service (Spring)",
+    "springDown": "does not answer: scores and study time are not saved. Look at its window."
   }
 }

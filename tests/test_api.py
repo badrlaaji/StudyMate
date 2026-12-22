@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import socket
 import time
 from contextlib import asynccontextmanager
 from types import SimpleNamespace
@@ -9,13 +10,14 @@ from types import SimpleNamespace
 import httpx
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy.exc import ProgrammingError
+from sqlalchemy.exc import OperationalError, ProgrammingError
 
 import api.main as main
 from agent.feynman import IdeaVerdict, Judgement, feynman_score, grade, round_half_up
 from agent.quiz import QuizQuestion
 from course.courses import Course, Registry
 from course.notions import Catalog, KeyIdea, Notion
+from errors import AppError
 
 IDEAS = [KeyIdea(en=f"Idea number {i}.", fr=f"Idée numéro {i}.") for i in range(4)]
 NOTION = Notion(
@@ -177,14 +179,20 @@ def test_grade_ignores_unknown_indexes_and_uses_the_language():
 # --- endpoints ------------------------------------------------------------------
 
 
-def test_health_reports_database_and_spring(client):
+def test_health_reports_every_service(client, monkeypatch):
+    monkeypatch.setenv("LLM_OFFLINE", "0")
+    monkeypatch.setenv("GOOGLE_API_KEY", "fake-key")
+    monkeypatch.setenv("GEMINI_API_KEY", "")
     assert client.get("/health").json() == {
         "status": "ok",
         "database": True,
         "spring": True,
+        "llm": True,
     }
     main.app.state.engine = fake_engine(ok=False)
-    assert client.get("/health").json()["status"] == "degraded"
+    monkeypatch.setenv("GOOGLE_API_KEY", "")
+    body = client.get("/health").json()
+    assert body["status"] == "degraded" and body["llm"] is False
 
 
 def test_chat_returns_the_contract(client):
@@ -195,14 +203,34 @@ def test_chat_returns_the_contract(client):
     assert body["citations"][0]["page"] == 290
 
 
-def test_chat_without_index_is_a_clear_503(client):
+def sql_error(kind, sqlstate: str):
+    """An error as SQLAlchemy raises it: the driver's error with its SQL state."""
+    driver_error = Exception("driver message")
+    driver_error.sqlstate = sqlstate
+    return kind("SELECT ...", {}, driver_error)
+
+
+@pytest.mark.parametrize(
+    ("error", "code"),
+    [
+        (AppError("llm_key", "no key"), "llm_key"),
+        (RuntimeError("anything else"), "unknown"),
+        (sql_error(ProgrammingError, "42P01"), "not_indexed"),  # no such table
+        (sql_error(ProgrammingError, "3D000"), "database"),  # no such database
+        (sql_error(OperationalError, "28P01"), "database"),  # wrong password
+        (ConnectionRefusedError("refused"), "database"),
+        (socket.gaierror("no such host"), "database"),
+        (TimeoutError("too slow"), "database"),
+    ],
+)
+def test_every_known_failure_is_a_503_with_its_code(client, error, code):
     async def ainvoke(state):
-        raise ProgrammingError("SELECT ...", {}, Exception('"chunks" does not exist'))
+        raise error
 
     main.app.state.graph = SimpleNamespace(ainvoke=ainvoke)
     response = client.post("/chat", json={"message": "What is k-means?"})
     assert response.status_code == 503
-    assert "rag.ingest" in response.json()["detail"]
+    assert response.json()["code"] == code and response.json()["detail"]
 
 
 def test_chat_rejects_an_empty_message(client):
@@ -226,14 +254,26 @@ def test_unknown_course_is_404_and_bad_id_is_422(client):
 
 
 def test_courses_lists_the_library(client, monkeypatch):
-    async def fake_count(engine, course, model):
-        return {"data-science": 284, "statistics": 0}[course]
+    async def fake_counts(engine, model):
+        return {"data-science": 284}  # statistics: not indexed, no row
 
-    monkeypatch.setattr(main, "count_chunks", fake_count)
+    monkeypatch.setattr(main, "chunk_counts", fake_counts)
     body = client.get("/courses", params={"lang": "fr"}).json()
     assert [c["id"] for c in body] == ["data-science", "statistics"]
     assert body[0]["default"] and body[0]["chunks"] == 284 and body[0]["notions"] == 1
     assert body[1]["notions"] == 0 and body[1]["scope"] == "Chapitre 1"
+
+
+@pytest.mark.parametrize(
+    ("error", "chunks"),
+    [(sql_error(ProgrammingError, "42P01"), 0), (ConnectionRefusedError(), None)],
+)
+def test_courses_without_table_or_database(client, monkeypatch, error, chunks):
+    async def fake_counts(engine, model):
+        raise error
+
+    monkeypatch.setattr(main, "chunk_counts", fake_counts)
+    assert [c["chunks"] for c in client.get("/courses").json()] == [chunks, chunks]
 
 
 def test_course_without_notions_says_how_to_add_them(client):
@@ -335,8 +375,8 @@ def make_pdf(pages: int = 10, title: str = "") -> bytes:
     writer = PdfWriter()
     for _ in range(pages):
         writer.add_blank_page(width=200, height=200)
-    writer.add_outline_item("Chapter 1 Basics", 2)
-    writer.add_outline_item("Chapter 2 More", 6)
+    writer.add_outline_item("Chapter 1 Basics", page_number=2)
+    writer.add_outline_item("Chapter 2 More", page_number=6)
     if title:
         writer.add_metadata({"/Title": title})
     buffer = io.BytesIO()
