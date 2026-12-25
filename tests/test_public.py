@@ -1,4 +1,4 @@
-"""Tests of the public API: Groq client, light e5, limits, routes (no network)."""
+"""Tests of the public API: open model, light e5, limits, routes (no network)."""
 
 import asyncio
 import json
@@ -10,9 +10,9 @@ import httpx
 import numpy as np
 import pytest
 from fastapi.testclient import TestClient
+from langchain_openai import ChatOpenAI
 from sqlalchemy.exc import DBAPIError
 
-from agent.groq_chat import GroqChat
 from agent.llm import get_llm, invoke_structured
 from agent.router import Route
 from api import limits, public
@@ -27,24 +27,36 @@ SECRET = "a-shared-secret-for-the-tests"
 ROUTE = {"route": "answer", "lang": "en", "search_query": "What is k-means?"}
 
 
-# --- Groq client --------------------------------------------------------------
+# --- Open model through OpenRouter --------------------------------------------
 
 
-def groq_llm(respond) -> tuple[GroqChat, list[dict]]:
-    """A real Groq client whose network is replaced by `respond(request)`."""
-    sent = []
+@pytest.fixture
+def open_model(monkeypatch):
+    """The real client, whose network is replaced: open_model(respond) -> llm, sent."""
+    monkeypatch.setenv("LLM_PROVIDER", "openrouter")
+    monkeypatch.setenv("LLM_MODEL", "prime-intellect/intellect-4:free")
+    monkeypatch.setenv("OPENROUTER_API_KEY", "fake-key")
+    monkeypatch.setenv("LLM_OFFLINE", "0")
+    monkeypatch.setenv("LLM_MAX_WAIT_S", "10")
 
-    def handler(request: httpx.Request) -> httpx.Response:
-        sent.append(json.loads(request.content))
-        return respond(request)
+    def build(respond) -> tuple[ChatOpenAI, list[httpx.Request]]:
+        sent = []
 
-    http = httpx.Client(transport=httpx.MockTransport(handler))
-    model = "openai/gpt-oss-120b"
-    return GroqChat(model=model, api_key="fake", max_retries=0, http_client=http), sent
+        def handler(request: httpx.Request) -> httpx.Response:
+            sent.append(request)
+            return respond(request)
+
+        llm = get_llm()
+        http = httpx.Client(transport=httpx.MockTransport(handler))
+        llm.root_client = llm.root_client.with_options(http_client=http)
+        llm.client = llm.root_client.chat.completions
+        return llm, sent
+
+    return build
 
 
 def completion(content: dict) -> httpx.Response:
-    """A successful Groq answer."""
+    """A successful answer of the chat completions route."""
     message = {"role": "assistant", "content": json.dumps(content)}
     choice = {"index": 0, "message": message, "finish_reason": "stop"}
     usage = {"prompt_tokens": 200, "completion_tokens": 20, "total_tokens": 220}
@@ -52,58 +64,44 @@ def completion(content: dict) -> httpx.Response:
     return httpx.Response(200, json={**body, "choices": [choice], "usage": usage})
 
 
-@pytest.fixture
-def groq_env(monkeypatch):
-    monkeypatch.setenv("LLM_PROVIDER", "groq")
-    monkeypatch.setenv("LLM_MODEL", "openai/gpt-oss-120b")
-    monkeypatch.setenv("GROQ_API_KEY", "fake-key")
-    monkeypatch.setenv("LLM_OFFLINE", "0")
-    monkeypatch.setenv("LLM_MAX_WAIT_S", "10")
-
-
-def test_get_llm_builds_groq_from_env(groq_env, monkeypatch):
-    llm = get_llm()
-    assert isinstance(llm, GroqChat)
-    assert (llm.model_name, llm.reasoning_effort) == ("openai/gpt-oss-120b", "low")
-    monkeypatch.setenv("GROQ_API_KEY", "")
-    with pytest.raises(AppError, match="GROQ_API_KEY") as caught:
+def test_the_missing_key_is_named(open_model, monkeypatch):
+    monkeypatch.setenv("OPENROUTER_API_KEY", "")
+    with pytest.raises(AppError, match="OPENROUTER_API_KEY") as caught:
         get_llm()
     assert caught.value.code == "llm_key"
 
 
-def test_groq_is_asked_for_a_strict_schema(groq_env, tmp_path):
-    llm, sent = groq_llm(lambda request: completion(ROUTE))
+def test_the_open_model_gets_a_strict_schema_and_private_hosts(open_model, tmp_path):
+    llm, sent = open_model(lambda request: completion(ROUTE))
     assert invoke_structured(Route, "q", llm=llm, cache_dir=tmp_path) == Route(**ROUTE)
-    schema = sent[0]["response_format"]["json_schema"]
+    assert str(sent[0].url) == "https://openrouter.ai/api/v1/chat/completions"
+    body = json.loads(sent[0].content)
+    assert body["model"] == "prime-intellect/intellect-4:free"
+    assert body["provider"] == {"require_parameters": True, "data_collection": "deny"}
+    schema = body["response_format"]["json_schema"]
     assert schema["strict"] is True
     assert schema["schema"]["additionalProperties"] is False
 
 
 @pytest.mark.parametrize(
-    ("status", "headers", "code", "waits"),
-    [
-        (429, {"retry-after": "7"}, "quota", [7.0]),  # per minute: worth a wait
-        (429, {"retry-after": "5000"}, "quota", []),  # per day: fail at once
-        (401, {}, "llm_key", []),
-        (404, {}, "llm", []),
-    ],
+    ("status", "code"),
+    [(429, "quota"), (503, "overload"), (401, "llm_key"), (404, "llm")],
 )
-def test_groq_errors_get_the_usual_codes(
-    groq_env, tmp_path, status, headers, code, waits
-):
-    error = {"error": {"message": "refused"}}
-    llm, _ = groq_llm(lambda r: httpx.Response(status, headers=headers, json=error))
+def test_a_refusal_has_its_code_and_nobody_waits(open_model, tmp_path, status, code):
+    error = {"error": {"message": "refused", "code": status}}
+    llm, sent = open_model(lambda request: httpx.Response(status, json=error))
     slept = []
     with pytest.raises(AppError) as caught:
         invoke_structured(Route, "q", llm=llm, cache_dir=tmp_path, sleep=slept.append)
-    assert (caught.value.code, slept) == (code, waits)
+    assert caught.value.code == code
+    assert slept == [] and len(sent) == 1  # a minute is too long for a visitor
 
 
-def test_groq_unreachable(groq_env, tmp_path):
+def test_the_open_model_is_unreachable(open_model, tmp_path):
     def no_network(request):
         raise httpx.ConnectError("no network")
 
-    llm, _ = groq_llm(no_network)
+    llm, _ = open_model(no_network)
     with pytest.raises(AppError) as caught:
         invoke_structured(Route, "q", llm=llm, cache_dir=tmp_path)
     assert caught.value.code == "llm_network"
@@ -274,7 +272,7 @@ def test_real_variables_win_over_the_defaults(monkeypatch):
     for name in public.SETTINGS:
         monkeypatch.setenv(name, "")  # so that monkeypatch restores them afterwards
         monkeypatch.delenv(name)
-    monkeypatch.setenv("LLM_MODEL", "openai/gpt-oss-20b")
+    monkeypatch.setenv("LLM_MODEL", "another/model")
     public.use_settings()
-    assert os.environ["LLM_MODEL"] == "openai/gpt-oss-20b"
+    assert os.environ["LLM_MODEL"] == "another/model"
     assert os.environ["EMBEDDING_BACKEND"] == "onnx"

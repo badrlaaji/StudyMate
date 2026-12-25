@@ -5,7 +5,7 @@ fastapi
 pydantic
 langgraph
 langchain-core
-langchain-groq
+langchain-openai
 asyncpg
 sqlalchemy[asyncio]  # brings greenlet
 onnxruntime

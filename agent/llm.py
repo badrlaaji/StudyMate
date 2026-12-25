@@ -35,14 +35,19 @@ RETRYABLE = (ModelRateLimitError, ModelAPIError)
 UNREACHABLE = (ModelConnectionError, ModelTimeoutError)
 KEY_NAMES = {
     "gemini": ("GOOGLE_API_KEY", "GEMINI_API_KEY"),
-    "groq": ("GROQ_API_KEY",),
+    "openrouter": ("OPENROUTER_API_KEY",),
 }
 KEY_PAGES = {
     "gemini": "aistudio.google.com/apikey",
-    "groq": "console.groq.com/keys",
+    "openrouter": "openrouter.ai/settings/keys",
 }
-# Groq: open reasoning models; little thinking and short answers save free tokens.
-REASONING_EFFORT = "low"
+# OpenRouter: an open model behind an OpenAI-compatible address.
+OPENROUTER_URL = "https://openrouter.ai/api/v1"
+OPENROUTER_OPTIONS = {
+    # Only hosts that follow the JSON schema, and that neither keep nor reuse the texts.
+    "provider": {"require_parameters": True, "data_collection": "deny"},
+    "reasoning": {"effort": "low"},  # faster
+}
 MAX_OUTPUT_TOKENS = 1500
 # REST errors say "'retryDelay': '37s'", gRPC ones "retry_delay { seconds: 37".
 RETRY_DELAY = re.compile(r"retry_?delay\D{0,20}?(\d+(?:\.\d+)?)", re.IGNORECASE)
@@ -62,7 +67,7 @@ OFFLINE_MESSAGE = (
 
 
 def llm_provider() -> str:
-    """LLM_PROVIDER of .env: "gemini" (full version) or "groq" (public API)."""
+    """LLM_PROVIDER of .env: "gemini" (full version) or "openrouter" (public API)."""
     provider = get_env("LLM_PROVIDER")
     if provider not in KEY_NAMES:
         raise ValueError(f"Unsupported LLM_PROVIDER: {provider}")
@@ -96,13 +101,15 @@ def gemini_llm() -> BaseChatModel:
     )
 
 
-def groq_llm() -> BaseChatModel:
-    """An open-weight model served by Groq, for the public API."""
-    from agent.groq_chat import GroqChat
+def openrouter_llm() -> BaseChatModel:
+    """An open-weight model served through OpenRouter, for the public API."""
+    from langchain_openai import ChatOpenAI
 
-    return GroqChat(
+    return ChatOpenAI(
         model=get_env("LLM_MODEL"),
-        reasoning_effort=REASONING_EFFORT,
+        base_url=OPENROUTER_URL,
+        api_key=get_env("OPENROUTER_API_KEY"),
+        extra_body=OPENROUTER_OPTIONS,
         max_tokens=MAX_OUTPUT_TOKENS,
         max_retries=0,
         timeout=TIMEOUT_S,
@@ -114,7 +121,7 @@ def get_llm() -> BaseChatModel:
     provider = llm_provider()
     if not has_llm_key():
         raise key_error()
-    return groq_llm() if provider == "groq" else gemini_llm()
+    return openrouter_llm() if provider == "openrouter" else gemini_llm()
 
 
 def retry_delay(error: Exception) -> float:

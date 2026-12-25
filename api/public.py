@@ -1,4 +1,4 @@
-"""Public API: free questions and explanations, answered by an open model on Groq.
+"""Public API: free questions and explanations, answered by an open model.
 
 Run: uv run uvicorn api.public:app --port 8001
 Much smaller than api/main.py: no upload, no account, no Spring. Only the Next.js server
@@ -25,8 +25,8 @@ from rag.store import get_engine
 
 # Default settings of this API; the keys and addresses come from the host's secrets.
 SETTINGS = {
-    "LLM_PROVIDER": "groq",
-    "LLM_MODEL": "openai/gpt-oss-120b",
+    "LLM_PROVIDER": "openrouter",
+    "LLM_MODEL": "prime-intellect/intellect-4:free",
     "LLM_MAX_WAIT_S": "10",  # a visitor does not wait a minute
     "LLM_CACHE_DIR": "/tmp/studymate-llm",  # the only writable folder on the host
     "EMBEDDING_BACKEND": "onnx",

@@ -470,3 +470,15 @@ Format : contexte, options, choix, pourquoi (5 lignes max par décision).
 
 ### S23-7 Pas de `vercel.json` à la racine
 - Constaté : avec ce fichier (prévu pour l'API), le projet Vercel du site échouait à chaque push ; la version précédente restait en ligne. Choix : les trois réglages de l'API se saisissent dans son propre projet Vercel (README). Leçon : regarder aussi le statut Vercel du commit avant de fusionner, pas seulement la CI.
+
+## Étape 24 — OpenRouter à la place de Groq
+
+### S24-1 OpenRouter et INTELLECT-4
+- Contexte : Groq a bloqué l'inscription (`signup_blocked`). Choix : OpenRouter (gratuit, sans carte), validé par Badr le 25/12/2026. Remplace le choix du fournisseur de S23.
+- `gpt-oss-120b` n'y est plus gratuit. Choix provisoire : INTELLECT-4, gratuit, poids publiés sous licence MIT, schéma JSON strict annoncé. À confirmer par la mesure sur les 20 questions ; le modèle se change avec `LLM_MODEL`.
+
+### S24-2 `langchain-openai` sans classe à nous
+- OpenRouter parle le format d'OpenAI et ce client lève déjà les erreurs LangChain que `agent/llm.py` attrape. Choix : supprimer `GroqChat` (S23-6).
+
+### S24-3 Hébergeurs et limite du jour
+- `require_parameters` : seulement les hébergeurs qui suivent le schéma ; `data_collection: deny` : seulement ceux qui ne collectent pas les textes. Limite commune : 20 questions par jour au lieu de 50, car l'offre gratuite donne 50 appels et une question en demande 2 ou 3.

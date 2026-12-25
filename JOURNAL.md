@@ -124,6 +124,11 @@ Format : 3 lignes par étape (fait, bloqué, chiffres mesurés).
 - **En ligne** (2026-12-25) : la démo simple (`main`) est sur https://study-mate-ten-tawny.vercel.app. Vérifié sur le vrai site : pages, réponse avec citations, Feynman, quiz complet, affichage téléphone, démarrage de la caméra (fausse caméra) ; 0 erreur dans le navigateur.
 - **Chiffres** : paquet Vercel 410 Mo, démarrage 4,2 s, mémoire maximale 0,66 Go ; e5 int8 : hit@4 0,85 EN / 0,80 FR ; tests : 258 Python, 85 Vitest (77 avant).
 
+## Étape 24 — OpenRouter à la place de Groq (2026-12-25)
+- **Fait** : fournisseur OpenRouter (`langchain-openai`), modèle ouvert INTELLECT-4, 20 questions par jour pour tout le site, textes du site et README à jour ; `agent/groq_chat.py` supprimé.
+- **Bloqué** : la clé OpenRouter enregistrée est refusée (401) : aucune vraie réponse n'a été obtenue. Qualité ([X]/20), nombre d'appels par question et acceptation des options `provider` restent à vérifier.
+- **Chiffres** : tests : 256 Python (+ 2 qui demandent une base), 85 Vitest.
+
 ### Quota Gemini (AI Studio → Rate limit, offre gratuite)
 | Modèle | Requêtes/min | Requêtes/jour | Tokens/min | Relevé le |
 | --- | --- | --- | --- | --- |

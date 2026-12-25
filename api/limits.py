@@ -14,7 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from errors import AppError
 
 VISITOR_LIMIT = 8  # questions and explanations per visitor and day
-DAILY_LIMIT = 50  # for everybody: stays under the free tokens per day of the LLM
+DAILY_LIMIT = 20  # for everybody: 2 or 3 LLM calls each, 50 free calls per day
 EVERYBODY = "everybody"
 
 CREATE_SQL = text(
