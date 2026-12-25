@@ -4,19 +4,14 @@ import { useEffect, useRef, useState } from "react";
 
 import Icon from "@/components/Icon";
 import { cameraProblem, type CameraProblem } from "@/lib/camera";
-import { cancel, FINGERS, raisedFingers, START, stabilize, toGesture, WRIST, type Gesture, type Hold, type Point } from "@/lib/gestures";
+import { cancel, FINGERS, raisedFingers, START, stabilize, THUMB, thumbCounts, toGesture, WRIST, type Gesture, type Hold, type Point } from "@/lib/gestures";
+import { createHandTracker, type Connection, type HandTracker } from "@/lib/handTracker";
 import { fmt, type Dict } from "@/lib/i18n";
 
-// The WASM runtime is served by our site (scripts/copy-mediapipe.mjs); the model comes
-// from Google's official, versioned URL. Camera frames never leave the browser.
-const WASM_PATH = "/mediapipe";
-const MODEL_URL = "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task";
-const FRAME_MS = 66; // about 15 detections per second
+const FRAME_MS = 45; // at most about 20 detections per second, fewer on a slow computer
 const RING = 2 * Math.PI * 26;
 
 type Status = "off" | "loading" | "on" | "error";
-type Connection = { start: number; end: number };
-type Landmarker = { detectForVideo: (v: HTMLVideoElement, t: number) => { landmarks: Point[][] }; close: () => void };
 type Props = {
   mode: "answer" | "next"; // waiting for an answer, or showing the correction
   onAnswer: (option: number) => void; // 1 to 4, same function as the keys
@@ -57,9 +52,9 @@ export default function GestureCam({ mode, onAnswer, onSkip, onNext, t }: Props)
 
   function onFrame(value: Gesture, now: number) {
     const step = stabilize(hold.current, value, now);
-    if (step.hold.value !== hold.current.value) setMessage(holdText(value, actions.current.mode, t));
+    if (step.hold.value !== hold.current.value) setMessage(holdText(step.hold.value, actions.current.mode, t));
     hold.current = step.hold;
-    setGesture(value);
+    setGesture(step.hold.value);
     setProgress(step.progress);
     if (step.fired !== null) fire(step.fired);
   }
@@ -84,7 +79,7 @@ export default function GestureCam({ mode, onAnswer, onSkip, onNext, t }: Props)
     let frame = 0;
     let last = 0;
     let stream: MediaStream | null = null;
-    let landmarker: Landmarker | null = null;
+    let tracker: HandTracker | null = null;
     let connections: Connection[] = [];
 
     // Idempotent: safe from the cleanup, from a failure, or after a late await.
@@ -92,8 +87,8 @@ export default function GestureCam({ mode, onAnswer, onSkip, onNext, t }: Props)
       cancelAnimationFrame(frame);
       stream?.getTracks().forEach((track) => track.stop());
       stream = null;
-      landmarker?.close();
-      landmarker = null;
+      tracker?.close();
+      tracker = null;
     }
 
     function fail(error: unknown, phase: "camera" | "model") {
@@ -107,37 +102,36 @@ export default function GestureCam({ mode, onAnswer, onSkip, onNext, t }: Props)
       setStatus("loading");
       setProblem(null);
       try {
-        stream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480 }, audio: false });
-      } catch (error) {
-        return fail(error, "camera");
-      }
-      if (stopped) return release(); // turned off while the browser was asking
-      try {
-        const { FilesetResolver, HandLandmarker } = await import("@mediapipe/tasks-vision");
-        const vision = await FilesetResolver.forVisionTasks(WASM_PATH);
-        landmarker = await HandLandmarker.createFromOptions(vision, {
-          baseOptions: { modelAssetPath: MODEL_URL },
-          runningMode: "VIDEO",
-          numHands: 1,
-        });
-        connections = HandLandmarker.HAND_CONNECTIONS;
-        if (stopped || !video.current) return release();
-        video.current.srcObject = stream;
-        await video.current.play();
+        tracker = createHandTracker(); // the model loads while the browser asks for the camera
       } catch (error) {
         return fail(error, "model");
       }
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480 }, audio: false });
+        if (stopped || !video.current) return release(); // turned off while the browser was asking
+        video.current.srcObject = stream; // the preview does not wait for the model
+        await video.current.play();
+      } catch (error) {
+        return fail(error, "camera");
+      }
+      try {
+        connections = await tracker.ready;
+      } catch (error) {
+        return fail(error, "model");
+      }
+      if (stopped) return;
       setStatus("on");
-      const loop = (now: number) => {
-        if (stopped || !video.current || !landmarker) return;
+      const loop = async (now: number) => {
+        if (stopped || !video.current || !tracker) return;
         if (now - last >= FRAME_MS && video.current.readyState >= 2) {
           last = now;
           let hand: Point[] | null = null;
           try {
-            hand = landmarker.detectForVideo(video.current, now).landmarks[0] ?? null;
+            hand = await tracker.detect(video.current, now); // the page stays free meanwhile
           } catch (error) {
             return fail(error, "model"); // a silent stop would look like "nothing happens"
           }
+          if (stopped || !video.current) return;
           drawHand(canvas.current, video.current, hand, connections);
           onFrame(toGesture(hand), now);
         }
@@ -243,6 +237,7 @@ function drawHand(target: HTMLCanvasElement | null, source: HTMLVideoElement, ha
   }
   const raised = raisedFingers(hand);
   const tips = new Map(FINGERS.map(({ tip }, i) => [tip, raised[i]]));
+  if (thumbCounts(hand)) tips.set(THUMB.tip, true);
   hand.forEach((_, i) => {
     const up = tips.get(i);
     context.beginPath();

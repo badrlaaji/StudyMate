@@ -250,7 +250,7 @@
     "loading": "Démarrage de la caméra…",
     "error": "Caméra indisponible : utilise les touches 1 à 4 et P.",
     "privacy": "Désactivée par défaut. Activée, ta main est détectée dans ce navigateur : aucune image n'est envoyée ni enregistrée. Le modèle de détection est téléchargé une fois depuis Google.",
-    "help": "1 à 4 doigts levés = réponse 1 à 4 (pouce ignoré) · poing 1,5 s = passer · reste immobile 1 s · retire la main ou appuie sur Échap pour annuler.",
+    "help": "1 à 4 doigts levés = réponse 1 à 4 (sans le pouce, sauf pour un 3 pouce-index-majeur) · poing 1,5 s = passer · reste immobile 1 s · retire la main ou appuie sur Échap pour annuler.",
     "nextHelp": "Change ou retire ta main, puis montre ta main ouverte pour continuer.",
     "hold": "Maintiens : réponse {n}",
     "holdSkip": "Maintiens le poing : passer",

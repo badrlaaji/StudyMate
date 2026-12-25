@@ -250,7 +250,7 @@
     "loading": "Starting the camera…",
     "error": "Camera unavailable: use the keys 1–4 and P.",
     "privacy": "Off by default. When on, your hand is detected in this browser: no image is sent or stored. The detection model is downloaded once from Google.",
-    "help": "1 to 4 raised fingers = answer 1 to 4 (thumb ignored) · fist for 1.5 s = skip · hold still 1 s · remove your hand or press Escape to cancel.",
+    "help": "1 to 4 raised fingers = answer 1 to 4 (without the thumb, except for a 3 with thumb, index and middle finger) · fist for 1.5 s = skip · hold still 1 s · remove your hand or press Escape to cancel.",
     "nextHelp": "Change or remove your hand, then show your open hand to go on.",
     "hold": "Hold: answer {n}",
     "holdSkip": "Hold the fist: skip",

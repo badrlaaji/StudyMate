@@ -37,9 +37,10 @@ honest feedback on what they have actually understood.
   skipped question (key P, Skip button or a fist) is not graded: it changes neither the
   mastery nor the review date, and the summary lists it with the pages to re-read.
 - **Answer with your hand** (`/quiz`, camera off by default): MediaPipe Hand Landmarker runs
-  in the browser; 1 to 4 raised fingers answer 1 to 4, a fist held 1.5 s skips, an open hand
-  goes on. A gesture must stay the same for 1 s (progress ring, spoken by screen readers);
-  removing the hand or Escape cancels. No image is sent or stored.
+  in the browser, in a Web Worker so the page stays smooth; 1 to 4 raised fingers answer 1 to
+  4 (a 3 can be made with the thumb), a fist held 1.5 s skips, an open hand goes on. A gesture
+  must be held for 1 s (progress ring, spoken by screen readers); a blurred image only pauses
+  the countdown; removing the hand or Escape cancels. No image is sent or stored.
 - **Study sessions, goal and trophies**: an *estimated study time* counted while you study
   and paused when the tab is hidden, when you press Pause, or (optional camera, off by
   default) when no face has been in front of the screen for 5 s. MediaPipe Face Detector
@@ -248,9 +249,11 @@ contrast. The progress chart uses one hue with threshold lines at 3 (review) and
 - **Formulas are lost**: they are drawn as vector graphics in the PDF, so they are absent from
   the extracted text; the PDF panel still shows them.
 - **Gesture rules are geometric**: a finger counts as raised when its tip is farther from the
-  wrist than its middle joint. Tested on landmarks from Google's sample images (1, 2 and 0
-  fingers) and on two synthetic hands (3, 4); bent wrists or partial hands can miscount, so
-  each gesture must be held 1 s and the keyboard always works.
+  wrist than its middle joint. On 360 test photos of 12 hand signs from
+  [HaGRID](https://github.com/hukenovs/hagrid) (not used to set the rule), a hand was found in
+  335 and 331 of those were read right (98.8%; 90.1% before the thumb rule for 3). A 1 or a 2
+  made with the thumb is not supported. These are photos, not a live webcam: each gesture must
+  be held 1 s and the keyboard always works.
 - **The regression gate replays recorded answers**: it guards the code around the LLM, not
   the model itself (a new Gemini version would need a new recording, about 112 calls).
 - **A verified citation is not always the best page**: the check proves the page was retrieved
@@ -325,6 +328,7 @@ measured progress in [JOURNAL.md](JOURNAL.md).
   the WASM runtime is served by the app, the model is downloaded from Google's model host. A
   Content-Security-Policy (`connect-src 'self' https://storage.googleapis.com`) blocks the
   usage statistics MediaPipe sends to Google, found while testing.
+- Hand sign photos used to measure the finger count: HaGRID, CC BY-SA 4.0 (not redistributed).
 
 The book PDFs are downloaded locally and never stored in this repository.
 

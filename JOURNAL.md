@@ -113,6 +113,11 @@ Format : 3 lignes par étape (fait, bloqué, chiffres mesurés).
 - **Bloqué** : pas de clé Gemini sur la machine de test : réponses vérifiées par rejeu, pas par de nouveaux appels. Le test avec une vraie webcam sous Windows reste à faire.
 - **Chiffres** : pip-audit runtime : 0 faille connue (6 paquets touchés avant) ; npm audit : 0 ; pypdf 7 : 0 page différente sur 111 ; porte de régression identique (hit@4 0,85 / 0,75, MRR 0,703 / 0,604, 16/20 et 18/20, pièges 5/5 et 5/5, 0 miss) ; fausse caméra : 1 et 2 doigts lus, visage détecté, aucune requête hors du site et du modèle ; axe-core 0 violation (5 pages, bureau clair FR et mobile sombre EN) ; tests : 236 Python (dont 1 base), 52 Spring, 71 Vitest.
 
+## Étape 22 — Performance de la réponse par geste (2026-12-25)
+- **Fait** : détection de la main dans un Web Worker ; aperçu affiché sans attendre le modèle ; une image ratée met le compte à rebours en pause au lieu de l'annuler ; « 3 » avec le pouce reconnu ; une main immobile ne répond plus deux fois.
+- **Bloqué** : pas de vraie webcam ni de carte graphique ici : mesures faites avec une fausse caméra (vidéos) et des photos publiques, scripts de mesure hors du dépôt. La première lecture de la main n'arrive pas plus tôt qu'avant.
+- **Chiffres** (avant → après, 3 essais) : fil de la page occupé 54-58 % → 6-7 % ; fluidité 46-48 → 60 images/s ; plus long blocage 0,2 s → aucun ; aperçu 0,7-1,2 s → 0,1 s ; détections 15 → 20 par seconde ; vidéo avec 3 images floues sur 16 : aucune réponse en 12 s → réponse 1,2 s après la première main ; 360 photos de test HaGRID, 335 mains trouvées, bien lues : 302 (90,1 %) → 331 (98,8 %) ; tests : 77 Vitest (71 avant).
+
 ### Quota Gemini (AI Studio → Rate limit, offre gratuite)
 | Modèle | Requêtes/min | Requêtes/jour | Tokens/min | Relevé le |
 | --- | --- | --- | --- | --- |

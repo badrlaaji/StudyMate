@@ -432,3 +432,17 @@ Format : contexte, options, choix, pourquoi (5 lignes max par décision).
 
 ### S21-6 Conversation dans l'onglet seulement
 - `sessionStorage` : la conversation survit à un passage par le quiz, disparaît à la fermeture de l'onglet et à la déconnexion. Écartés : `localStorage` (reste sur un PC partagé) et la base (donnée personnelle de plus à protéger).
+
+## Étape 22 — Performance de la réponse par geste
+
+### S22-1 La détection dans un Web Worker
+- Mesuré : une détection prend environ 35 ms, 15 fois par seconde, sur le fil de la page : 57 % de son temps, 47 images/s et des blocages jusqu'à 0,2 s. Le format ou la taille de l'image n'y changent presque rien (33 à 37 ms) : c'est le calcul du modèle. Choix : `lib/hand.worker.ts` calcule, la page envoie une image et n'envoie la suivante qu'après la réponse ; un PC lent fait donc moins de détections, mais la page reste fluide. Écarté : le mode GPU de MediaPipe, impossible à mesurer sans carte graphique ici.
+
+### S22-2 Une lecture ratée met en pause, elle n'annule plus
+- Avant, une seule image floue remettait le compte à rebours à zéro : avec 3 images floues sur 16, le quiz ne répondait jamais. Choix : on additionne le temps où le geste est vraiment vu ; une autre lecture de moins de 250 ms est ignorée, au-delà c'est un nouveau geste, compté depuis sa première image. Les durées (1 s, poing 1,5 s) ne changent pas. Une main immobile ne peut plus répondre deux fois à cause d'une image ratée.
+
+### S22-3 Le « 3 » avec le pouce
+- Pouce, index et majeur (le « 3 » du comptage à la française) était lu « 2 », donc une mauvaise réponse enregistrée. Choix : si seuls l'index et le majeur sont levés, le pouce compte quand sa pointe est nettement plus loin de la base de l'auriculaire que sa propre base (rapport > 1,15 ; mesuré : au plus 1,05 pour un « 2 », au moins 1,24 pour ce « 3 »). Écarté : compter le pouce partout, car le pouce seul se confondrait avec le poing (passer).
+
+### S22-4 Le modèle se charge pendant la demande de caméra
+- Avant : caméra, puis modèle, puis aperçu. Maintenant, le modèle se charge en parallèle et l'aperçu s'affiche dès que la caméra répond. Le modèle n'est toujours téléchargé que si l'utilisateur active la caméra.
