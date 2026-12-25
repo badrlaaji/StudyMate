@@ -1,6 +1,6 @@
 import Icon from "@/components/Icon";
 import type { Dict } from "@/lib/i18n";
-import { fixCommand, type Problem } from "@/lib/request";
+import { canRetry, fixCommand, type Problem } from "@/lib/request";
 
 type Props = { problem: Problem; course?: string; t: Dict; onRetry?: () => void };
 
@@ -13,7 +13,7 @@ export default function ProblemNote({ problem, course = "", t, onRetry }: Props)
       <div className="problem">
         <p>{t.problems.texts[problem]}</p>
         {command && <code className="code">{command}</code>}
-        {onRetry && (
+        {onRetry && canRetry(problem) && (
           <button type="button" className="btn btn-sm btn-secondary" onClick={onRetry}>
             <Icon name="refresh" />
             {t.problems.retry}

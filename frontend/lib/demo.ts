@@ -43,7 +43,7 @@ export function isDemo(): boolean {
   return process.env.DEMO_MODE === "1";
 }
 
-function toLang(value: unknown): Lang {
+export function toLang(value: unknown): Lang {
   return value === "fr" ? "fr" : "en";
 }
 
@@ -224,14 +224,23 @@ export function pickQuiz(scores: Scores, course: DemoCourse, n: number, lang: La
   return pool.sort((a, b) => rank(a) - rank(b)).slice(0, Math.min(Math.max(n, 1), MAX_QUIZ));
 }
 
+const NO_ANSWER = { answer: null, citations: [], quiz: null, plan: null };
+
+// The quiz and the plan of the chat come from the prepared data (null for a question).
+export function quizOrPlan(route: string, scores: Scores, course: DemoCourse, lang: Lang) {
+  const base = { ...NO_ANSWER, course: course.id, lang, route, status: "ok" };
+  if (route === "quiz") return { ...base, quiz: pickQuiz(scores, course, 3, lang) };
+  if (route === "plan") return { ...base, plan: plan(scores, course, lang) };
+  return null;
+}
+
 // A stored answer, else the router rules (quiz, plan), else "demo_only".
 export function chat(scores: Scores, course: DemoCourse, message: string, lang: Lang) {
   const stored = course.answers.find((item) => normalize(item.question) === normalize(message));
   if (stored) return stored.response;
-  const base = { course: course.id, lang, answer: null, citations: [], quiz: null, plan: null };
-  if (QUIZ_RULE.test(message)) return { ...base, route: "quiz", status: "ok", quiz: pickQuiz(scores, course, 3, lang) };
-  if (PLAN_RULE.test(message)) return { ...base, route: "plan", status: "ok", plan: plan(scores, course, lang) };
-  return { ...base, route: "answer", status: "demo_only" };
+  const route = QUIZ_RULE.test(message) ? "quiz" : PLAN_RULE.test(message) ? "plan" : "answer";
+  const onlyExamples = { ...NO_ANSWER, course: course.id, lang, route, status: "demo_only" };
+  return quizOrPlan(route, scores, course, lang) ?? onlyExamples;
 }
 
 // The example questions and explanations offered by the demo pages.

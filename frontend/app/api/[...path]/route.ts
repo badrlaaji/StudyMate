@@ -1,8 +1,12 @@
 // The browser only talks to these /api/* routes; they forward to FastAPI (server side).
-// Public demo (DEMO_MODE=1): answered here from the demo data, nothing leaves the server.
+// Public demo (DEMO_MODE=1): answered here from the demo data, nothing leaves the server,
+// except the free questions when the live mode is on (lib/live.ts).
 // Accounts: the "session" cookie (HttpOnly JWT) becomes an Authorization header for FastAPI.
 import { accountFromToken, bearer, clearSessionCookie, SESSION_COOKIE, sessionCookie } from "@/lib/account";
 import { demoReply, isDemo, readCookie, SCORES_COOKIE, STUDY_COOKIE } from "@/lib/demo";
+import { isLive, liveReply, needsLive, visitorAddress } from "@/lib/live";
+
+export const maxDuration = 60; // seconds, for a live question while the public API wakes up
 
 const API_URL = process.env.API_URL ?? "http://localhost:8000";
 const ALLOWED = [
@@ -54,7 +58,10 @@ async function demo(request: Request, target: string): Promise<Response> {
   const body = request.method === "GET" ? null : await request.json().catch(() => null);
   const header = request.headers.get("cookie");
   const cookies = { scores: readCookie(header, SCORES_COOKIE), study: readCookie(header, STUDY_COOKIE) };
-  const reply = demoReply(request.method, target, new URL(request.url).searchParams, body, cookies);
+  let reply = demoReply(request.method, target, new URL(request.url).searchParams, body, cookies);
+  if (isLive() && needsLive(target, reply)) {
+    reply = await liveReply(target, body, visitorAddress(request.headers), cookies.scores);
+  }
   const headers = new Headers();
   reply.cookies.forEach((cookie) => headers.append("set-cookie", cookie));
   return Response.json(reply.body, { status: reply.status, headers });

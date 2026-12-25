@@ -114,7 +114,7 @@ def test_invoke_structured_waits_then_retries_once_after_429(tmp_path):
 def test_invoke_structured_two_429_give_a_clear_error(tmp_path):
     error = ModelRateLimitError("429")
     llm, _ = fake_llm([error, error])
-    with pytest.raises(RuntimeError, match="twice") as caught:
+    with pytest.raises(RuntimeError, match="quota") as caught:
         invoke_structured(
             Answer, "q", llm=llm, cache_dir=tmp_path, sleep=lambda s: None
         )

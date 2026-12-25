@@ -16,7 +16,6 @@ from langchain_core.exceptions import (
     ModelTimeoutError,
 )
 from langchain_core.language_models import BaseChatModel
-from langchain_google_genai import ChatGoogleGenerativeAI
 from pydantic import BaseModel
 
 from agent.cache import CACHE_DIR, cache_get, cache_key, cache_put
@@ -34,38 +33,61 @@ DEFAULT_WAIT_S = 60.0
 RETRYABLE = (ModelRateLimitError, ModelAPIError)
 # Also "server errors" for LangChain, but waiting a minute does not bring the network.
 UNREACHABLE = (ModelConnectionError, ModelTimeoutError)
-KEY_NAMES = ("GOOGLE_API_KEY", "GEMINI_API_KEY")
+KEY_NAMES = {
+    "gemini": ("GOOGLE_API_KEY", "GEMINI_API_KEY"),
+    "groq": ("GROQ_API_KEY",),
+}
+KEY_PAGES = {
+    "gemini": "aistudio.google.com/apikey",
+    "groq": "console.groq.com/keys",
+}
+# Groq: open reasoning models; little thinking and short answers save free tokens.
+REASONING_EFFORT = "low"
+MAX_OUTPUT_TOKENS = 1500
 # REST errors say "'retryDelay': '37s'", gRPC ones "retry_delay { seconds: 37".
 RETRY_DELAY = re.compile(r"retry_?delay\D{0,20}?(\d+(?:\.\d+)?)", re.IGNORECASE)
 QUOTA_MESSAGE = (
-    "LLM unavailable twice in a row (429 quota or 5xx overload). Wait a minute, or "
-    "until the daily quota resets (midnight Pacific time), then run again: cached "
-    "answers are kept."
+    "LLM unavailable (429 quota or 5xx overload). Wait a minute, or until the daily "
+    "quota resets, then run again: cached answers are kept."
 )
 KEY_MESSAGE = (
-    "Gemini refused the API key, or there is none: set GOOGLE_API_KEY in .env "
-    "(aistudio.google.com/apikey), then restart the API."
+    "{provider} refused the API key, or there is none: set {name} in .env ({page}), "
+    "then restart the API."
 )
-NETWORK_MESSAGE = "Gemini cannot be reached: check the Internet connection."
+NETWORK_MESSAGE = "The LLM cannot be reached: check the Internet connection."
 OFFLINE_MESSAGE = (
     "LLM_OFFLINE=1 and no recorded answer for this prompt: the prompt changed. "
     "Re-record the answers with: uv run python -m eval.regression record"
 )
 
 
-def has_llm_key() -> bool:
-    """True if a Gemini API key is set (its validity is only known by calling)."""
-    load_env()
-    return any(os.environ.get(name, "").strip() for name in KEY_NAMES)
-
-
-def get_llm() -> BaseChatModel:
-    """Return the chat model set by LLM_PROVIDER and LLM_MODEL in .env."""
+def llm_provider() -> str:
+    """LLM_PROVIDER of .env: "gemini" (full version) or "groq" (public API)."""
     provider = get_env("LLM_PROVIDER")
-    if provider != "gemini":
+    if provider not in KEY_NAMES:
         raise ValueError(f"Unsupported LLM_PROVIDER: {provider}")
-    if not has_llm_key():
-        raise AppError("llm_key", KEY_MESSAGE)
+    return provider
+
+
+def has_llm_key() -> bool:
+    """True if the provider's key is set (its validity is only known by calling)."""
+    load_env()
+    names = KEY_NAMES.get(os.environ.get("LLM_PROVIDER", ""), KEY_NAMES["gemini"])
+    return any(os.environ.get(name, "").strip() for name in names)
+
+
+def key_error() -> AppError:
+    """The provider's key is missing or refused: say which one and where to get it."""
+    provider = llm_provider()
+    name, page = KEY_NAMES[provider][0], KEY_PAGES[provider]
+    message = KEY_MESSAGE.format(provider=provider.title(), name=name, page=page)
+    return AppError("llm_key", message)
+
+
+def gemini_llm() -> BaseChatModel:
+    """Gemini, for the full version."""
+    from langchain_google_genai import ChatGoogleGenerativeAI
+
     return ChatGoogleGenerativeAI(
         model=get_env("LLM_MODEL"),
         thinking_level=THINKING_LEVEL,
@@ -74,10 +96,36 @@ def get_llm() -> BaseChatModel:
     )
 
 
+def groq_llm() -> BaseChatModel:
+    """An open-weight model served by Groq, for the public API."""
+    from agent.groq_chat import GroqChat
+
+    return GroqChat(
+        model=get_env("LLM_MODEL"),
+        reasoning_effort=REASONING_EFFORT,
+        max_tokens=MAX_OUTPUT_TOKENS,
+        max_retries=0,
+        timeout=TIMEOUT_S,
+    )
+
+
+def get_llm() -> BaseChatModel:
+    """Return the chat model set by LLM_PROVIDER and LLM_MODEL in .env."""
+    provider = llm_provider()
+    if not has_llm_key():
+        raise key_error()
+    return groq_llm() if provider == "groq" else gemini_llm()
+
+
 def retry_delay(error: Exception) -> float:
     """Return the server's suggested wait from a 429 error, else 60 s."""
     match = RETRY_DELAY.search(str(error))
     return float(match.group(1)) if match else DEFAULT_WAIT_S
+
+
+def max_wait() -> float:
+    """Longest accepted wait before the retry; beyond it, fail at once."""
+    return float(get_env("LLM_MAX_WAIT_S", str(DEFAULT_WAIT_S)))
 
 
 def cache_folder() -> Path:
@@ -116,13 +164,13 @@ def to_app_error(error: ModelError) -> AppError:
     refused = (ModelAuthenticationError, ModelPermissionDeniedError)
     # Gemini answers 400 (not 401) to a wrong key: only the text tells.
     if isinstance(error, refused) or "api key" in str(error).lower():
-        return AppError("llm_key", KEY_MESSAGE)
+        return key_error()
     if isinstance(error, UNREACHABLE):
         return AppError("llm_network", NETWORK_MESSAGE)
     if isinstance(error, RETRYABLE):
         code = "quota" if error_kind(error) == "429" else "overload"
         return AppError(code, QUOTA_MESSAGE)
-    return AppError("llm", f"Gemini refused the request: {error}")
+    return AppError("llm", f"The LLM refused the request: {error}")
 
 
 def call_llm(
@@ -135,7 +183,10 @@ def call_llm(
         errors.append(error_kind(error))
         if not isinstance(error, RETRYABLE) or isinstance(error, UNREACHABLE):
             raise to_app_error(error) from error
-        sleep(retry_delay(error))
+        delay = retry_delay(error)
+        if delay > max_wait():
+            raise to_app_error(error) from error
+        sleep(delay)
     try:
         return runnable.invoke(prompt)
     except ModelError as error:

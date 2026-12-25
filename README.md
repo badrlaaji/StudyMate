@@ -12,7 +12,7 @@ deep learning; the fully evaluated reference course) and *Introductory Statistic
 (chapter 12, regression and correlation) — and **a new course is added with one command**.
 
 > Demo video (2 min): coming soon. A **public demo without any AI call** can be hosted from
-> this repository: see [Public demo](#public-demo-no-ai-call).
+> this repository: see [Public demo](#public-demo).
 
 ![Ask the book: a verified answer, page 327 opened with the cited passage highlighted](docs/img/study-desk.png)
 
@@ -65,7 +65,7 @@ honest feedback on what they have actually understood.
 
 ![Progress: share of notions mastered, notions to review first, average per practised notion](docs/img/mastery-map.png)
 
-## Public demo (no AI call)
+## Public demo
 
 The web app has a read-only **demo mode** (`DEMO_MODE=1`) meant for public hosting:
 
@@ -86,6 +86,36 @@ or with Docker: `docker build -t studymate-web frontend` then
 Host it, for example on Vercel (Hobby plan, personal non-commercial use): import the GitHub
 repository, set the root directory to `frontend`, add the environment variable `DEMO_MODE=1`,
 deploy. Nothing else is needed: no secret, no database. Live link: [X] (not deployed yet).
+
+### Live questions (optional)
+
+With a second small deployment, the demo also answers **free questions and explanations**, with
+an open-weight model (`openai/gpt-oss-120b`) served by Groq's free API:
+
+- Prepared answers, quiz and plan still come from the demo data. Only an unknown question or
+  explanation goes to `api/public.py`, a reduced FastAPI app: two routes, no upload, no account,
+  no Spring. Same agent, same citation check, same score computed by code.
+- **Limits**: 8 questions per visitor and 50 for everybody per day, counted in PostgreSQL. The IP
+  address is never stored, only a keyed hash that changes every day; past days are deleted. When
+  a limit or Groq's quota is reached, the page says so and the prepared answers keep working.
+- **No torch**: questions are embedded with the int8 ONNX file of the same e5 model (118 MB
+  instead of 470). On the 20 test questions, against the unchanged torch index: hit@4 0.85 in
+  English and 0.80 in French (0.85 and 0.75 with torch); same hit@4 on an emulated CPU without
+  AVX-512.
+- The visitor's text is sent to Groq: the banner says so and asks for no personal information.
+
+Set it up (all free, no card):
+
+1. **Database**: create a separate Neon project, so that no account is in the public database.
+   Index both books from your computer:
+   `$env:DATABASE_URL="<public database>"; uv run python -m rag.ingest data-science`, then
+   `statistics` (after `python -m scripts.download_book <id>` if the PDF is missing).
+2. **API**: import the repository a second time on Vercel, root directory `./` (`vercel.json`
+   does the rest). Variables: `DATABASE_URL`, `GROQ_API_KEY` (console.groq.com/keys),
+   `PUBLIC_API_SECRET` (32+ random characters) and `VERCEL_SUPPORT_LARGE_FUNCTIONS=1` (the
+   function is 410 MB; beyond 250 MB Vercel calls it a large function, in beta).
+3. **Site**: in the first project, add `LIVE_API_URL` (address of the API, no final slash) and the
+   same `PUBLIC_API_SECRET`, then redeploy. Without them, the demo calls nothing.
 
 ## Add your own course
 
@@ -260,14 +290,17 @@ contrast. The progress chart uses one hue with threshold lines at 3 (review) and
   and cited, not that it is the most relevant one.
 - **Free tier**: rate limits and occasional 503 errors from Gemini; the code waits and retries
   once. The full app is not deployed publicly (the free tier does not allow it for EU/UK users):
-  only the demo mode, which never calls Gemini, is meant to be public.
+  only the demo mode, which never calls Gemini, is meant to be public (its live questions use
+  an open model on Groq, with their own daily limits).
+- **Live questions have not been scored yet**: the evaluation above was run with Gemini. With
+  `gpt-oss-120b`: [X] correct answers out of 20.
 - **Study time is an estimate**: a face in front of the screen is not attention, and the
   manual timer trusts the student. A session counts on the day it started. The camera was
   tested with a fake camera (sample image, then a black screen), not with real people.
 - **Accounts are minimal**: no email check, no password reset, no rate limit on login; a
   token stays valid until it expires (7 days) even after signing out on another device.
-- **The public demo is frozen**: it only answers its example questions and grades its example
-  explanations; scores live in one browser and are lost with its cookies.
+- **The public demo is frozen** unless live questions are on: it only answers its example
+  questions and grades its example explanations; scores live in one browser and are lost with its cookies.
 
 ## Run it
 
@@ -308,7 +341,8 @@ then `uv run python -m eval.regression`.
 
 Python 3.13 (FastAPI, LangGraph, LangChain, sentence-transformers, PyTorch CPU, pypdf, asyncpg,
 py-fsrs, MLflow tracing),
-Gemini `gemini-3.5-flash-lite` with Pydantic structured outputs, PostgreSQL + pgvector (Neon in
+Gemini `gemini-3.5-flash-lite` with Pydantic structured outputs, `gpt-oss-120b` on Groq and ONNX
+Runtime (live questions of the public demo), PostgreSQL + pgvector (Neon in
 development), Next.js 16 + React 19 + react-pdf + Recharts, Spring Boot 4.1 + Java 21, GitHub
 Actions, Docker Compose. Design decisions are logged in [DECISIONS.md](DECISIONS.md) and the
 measured progress in [JOURNAL.md](JOURNAL.md).

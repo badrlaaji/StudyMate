@@ -11,6 +11,7 @@ import NavLinks from "@/components/NavLinks";
 import { isDemo } from "@/lib/demo";
 import { colon } from "@/lib/i18n";
 import { getSession } from "@/lib/lang";
+import { isLive } from "@/lib/live";
 
 import "./globals.css";
 
@@ -81,7 +82,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               <p className="callout demo-banner" role="note">
                 <Icon name="info" />
                 <span>
-                  {t.demo.banner}{" "}
+                  {isLive() ? t.demo.bannerLive : t.demo.banner}{" "}
                   <a href="https://github.com/badrlaaji/StudyMate">{t.demo.repo}</a>
                 </span>
               </p>

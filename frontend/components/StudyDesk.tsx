@@ -169,9 +169,9 @@ export default function StudyDesk({ lang, t, course, scope, examples, initialPag
                 {message.problem && (
                   <ProblemNote problem={message.problem} course={course} t={t} onRetry={busy ? undefined : () => retry(index)} />
                 )}
-                {message.reply?.status === "demo_only" && (
+                {(message.reply?.status === "demo_only" || (prompts && message.problem)) && (
                   <>
-                    <p className="msg-text">{t.demo.onlyExamples}</p>
+                    {message.reply && <p className="msg-text">{t.demo.onlyExamples}</p>}
                     <div className="suggestions">
                       {suggestions.map((text) => (
                         <button key={text} type="button" className="suggestion" onClick={() => ask(text)}>

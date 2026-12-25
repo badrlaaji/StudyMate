@@ -16,6 +16,7 @@ from config import ROOT
 COURSES_PATH = ROOT / "course" / "courses.json"
 LOCAL_COURSES_PATH = ROOT / "data" / "courses.local.json"
 COURSE_ID_PATTERN = r"^[a-z0-9]+(-[a-z0-9]+)*$"
+UPLOAD_ID_PATTERN = r"^[0-9a-f]{32}$"
 
 
 class Course(BaseModel):

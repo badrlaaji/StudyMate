@@ -446,3 +446,24 @@ Format : contexte, options, choix, pourquoi (5 lignes max par décision).
 
 ### S22-4 Le modèle se charge pendant la demande de caméra
 - Avant : caméra, puis modèle, puis aperçu. Maintenant, le modèle se charge en parallèle et l'aperçu s'affiche dès que la caméra répond. Le modèle n'est toujours téléchargé que si l'utilisateur active la caméra.
+
+## Étape 23 — Questions libres dans la démo publique
+
+### S23-1 Un LLM ouvert au public, avec des limites
+- Contexte : la règle était « public = démo sans IA ». Badr l'a levée le 25/12/2026 pour avoir un site qui répond vraiment. Choix : Groq (API gratuite, sans carte) avec le modèle ouvert `gpt-oss-120b` ; Gemini reste pour la version complète, car son offre gratuite n'est pas ouverte au public européen.
+- Les réponses préparées passent d'abord : seule une question inconnue appelle le modèle, et la démo marche toujours si Groq ou l'API s'arrête.
+
+### S23-2 Une petite API à part (`api/public.py`)
+- Options : exposer `api/main.py` avec des routes coupées, ou une application réduite. Choix : deux routes seulement (`/chat`, `/feynman`), sans import, compte ni Spring : moins de surface à protéger. Un secret partagé réserve l'API au serveur Next.js. Les notes restent dans le cookie du visiteur.
+
+### S23-3 Compter dans PostgreSQL, sans garder l'adresse IP
+- Les fonctions Vercel ne partagent pas leur mémoire : un compteur en Python serait remis à zéro. Choix : une table et un seul `INSERT … ON CONFLICT … RETURNING` (deux questions simultanées ne lisent pas le même compte). Le visiteur est un HMAC de la date et de l'IP : illisible, différent chaque jour, effacé ensuite. Un visiteur bloqué n'use pas le quota commun.
+
+### S23-4 e5 en ONNX int8 au lieu de torch
+- torch est trop lourd pour un hébergement gratuit. Choix : le fichier int8 du dépôt officiel (118 Mo, révision et SHA-256 fixés), pour les questions seulement ; l'index torch ne change pas. Mesuré sur les 20 questions test : hit@4 0,85 EN et 0,80 FR (torch : 0,85 et 0,75), MRR 0,701 et 0,602 (0,703 et 0,604). Processeur sans AVX-512 (émulé) : mêmes hit@4.
+
+### S23-5 Vercel pour les deux parties
+- Écartés : Hugging Face Spaces (Docker demande un plan payant) et un hébergeur de plus. La fonction pèse 410 Mo : au-delà de 250 Mo il faut les « large functions » (bêta). Démarrer le paquet construit, et pas seulement le construire, a montré deux modules absents (`greenlet`, `pypdf`) ; le job CI `public` vérifie maintenant que l'API démarre avec ses seules dépendances.
+
+### S23-6 Traduire les erreurs de Groq
+- Le client Groq lève ses propres erreurs, inconnues de `agent/llm.py`. Choix : une sous-classe `GroqChat` qui les traduit en erreurs LangChain et impose le schéma JSON strict. Attente maximale de 10 s en public (`LLM_MAX_WAIT_S`) : un quota du jour échoue tout de suite.

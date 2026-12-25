@@ -1,0 +1,14 @@
+# Public API only (api/public.py on Vercel): no torch, no Gemini, no MLflow.
+#   uv pip compile --python-version 3.13 --python-platform linux --no-annotate --no-header \
+#     --exclude-newer <date> -c requirements.txt requirements-public.in -o requirements-public.txt
+fastapi
+pydantic
+langgraph
+langchain-core
+langchain-groq
+asyncpg
+sqlalchemy[asyncio]  # brings greenlet
+onnxruntime
+tokenizers
+httpx
+fsrs

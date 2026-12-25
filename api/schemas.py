@@ -4,8 +4,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field
 
-from course.courses import COURSE_ID_PATTERN
-from course.upload import UPLOAD_ID_PATTERN
+from course.courses import COURSE_ID_PATTERN, UPLOAD_ID_PATTERN
 
 Lang = Literal["en", "fr"]
 # Course id (see course/courses.json); None = the default course.

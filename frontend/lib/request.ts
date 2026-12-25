@@ -29,6 +29,11 @@ export function postJson<T>(path: string, body: object): Promise<Reply<T>> {
   });
 }
 
+// Daily limits of the public demo: trying again before tomorrow changes nothing.
+export function canRetry(problem: Problem): boolean {
+  return problem !== "visitor_limit" && problem !== "daily_limit";
+}
+
 // The command that fixes or explains a problem, to copy into a terminal.
 export function fixCommand(problem: Problem, course: string): string | null {
   if (problem === "api") return ".\\scripts\\dev.ps1";

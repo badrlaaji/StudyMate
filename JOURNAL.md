@@ -118,6 +118,11 @@ Format : 3 lignes par étape (fait, bloqué, chiffres mesurés).
 - **Bloqué** : pas de vraie webcam ni de carte graphique ici : mesures faites avec une fausse caméra (vidéos) et des photos publiques, scripts de mesure hors du dépôt. La première lecture de la main n'arrive pas plus tôt qu'avant.
 - **Chiffres** (avant → après, 3 essais) : fil de la page occupé 54-58 % → 6-7 % ; fluidité 46-48 → 60 images/s ; plus long blocage 0,2 s → aucun ; aperçu 0,7-1,2 s → 0,1 s ; détections 15 → 20 par seconde ; vidéo avec 3 images floues sur 16 : aucune réponse en 12 s → réponse 1,2 s après la première main ; 360 photos de test HaGRID, 335 mains trouvées, bien lues : 302 (90,1 %) → 331 (98,8 %) ; tests : 77 Vitest (71 avant).
 
+## Étape 23 — Questions libres dans la démo publique (2026-12-25)
+- **Fait** : API publique réduite (`api/public.py`) avec un modèle ouvert sur Groq, e5 sans torch, limites par visiteur et par jour, retour aux réponses préparées en cas de panne, bandeau qui prévient l'utilisateur, configuration Vercel, job CI `public`.
+- **Bloqué** : pas encore de clé Groq : tout le parcours est testé avec un faux serveur Groq ; la qualité des réponses de `gpt-oss-120b` reste à mesurer ([X]/20). Pas encore déployé.
+- **Chiffres** : paquet Vercel 410 Mo, démarrage 4,2 s, mémoire maximale 0,66 Go ; e5 int8 : hit@4 0,85 EN / 0,80 FR ; tests : 258 Python, 85 Vitest (77 avant).
+
 ### Quota Gemini (AI Studio → Rate limit, offre gratuite)
 | Modèle | Requêtes/min | Requêtes/jour | Tokens/min | Relevé le |
 | --- | --- | --- | --- | --- |

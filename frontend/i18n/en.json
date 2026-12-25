@@ -213,6 +213,7 @@
   },
   "demo": {
     "banner": "Public demo: these answers were computed in advance with the real pipeline. No AI call is made here, and your scores stay in this browser.",
+    "bannerLive": "Public demo: the example questions were answered in advance. Any other question is sent to an open AI model hosted by Groq, a few times a day per visitor: do not write personal information. Your scores stay in this browser.",
     "repo": "Run the full version locally",
     "onlyExamples": "The public demo only answers its example questions: pick one below, or ask for a quiz or a revision plan. Install StudyMate locally to ask anything.",
     "badge": "Demo: example questions only",
@@ -360,6 +361,9 @@
       "quota": "The free Gemini quota is used up. Try again in a minute; if it is the daily quota, it comes back at midnight Pacific time.",
       "overload": "Gemini is overloaded right now. Try again in a minute.",
       "llm": "Gemini refused the request. Check LLM_MODEL in .env; the details are in the API window.",
+      "visitor_limit": "You have used your free questions for today. They come back tomorrow; the example questions, the quiz and the revision plan still work.",
+      "daily_limit": "The demo has used its free questions for today. They come back tomorrow; the example questions, the quiz and the revision plan still work.",
+      "live_down": "The free AI model does not answer right now. Try again in a minute, or choose an example question.",
       "unknown": "Something unexpected went wrong. The details are in the API window."
     }
   },

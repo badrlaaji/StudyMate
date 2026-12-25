@@ -15,7 +15,6 @@ from rag.ingest import CHAPTER_TITLE, read_outline
 
 MAX_UPLOAD_MB = 100
 MAX_STUDY_PAGES = 150  # bounds the indexing time and the Gemini quota of one course
-UPLOAD_ID_PATTERN = r"^[0-9a-f]{32}$"
 MAX_ID_CHARS = 40
 
 

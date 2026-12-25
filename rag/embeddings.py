@@ -2,8 +2,6 @@
 
 from functools import lru_cache
 
-from sentence_transformers import SentenceTransformer
-
 from config import get_env
 
 BASE_MODEL = "intfloat/multilingual-e5-small"
@@ -24,8 +22,14 @@ def with_prefix(texts: list[str], prefix: str) -> list[str]:
 
 
 @lru_cache(maxsize=2)
-def load_model(name: str) -> SentenceTransformer:
-    """Load a sentence-transformers model on CPU, once per process."""
+def load_model(name: str):
+    """Load the model on CPU, once per process (imported here: torch is heavy)."""
+    if get_env("EMBEDDING_BACKEND", "torch") == "onnx":  # public API, without torch
+        from rag.onnx_model import OnnxModel
+
+        return OnnxModel()
+    from sentence_transformers import SentenceTransformer
+
     return SentenceTransformer(name, device="cpu")
 
 

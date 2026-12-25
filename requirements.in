@@ -8,11 +8,13 @@ pydantic
 langgraph
 langchain-core
 langchain-google-genai>=4.4
+langchain-groq
 langchain-postgres
 asyncpg
 sqlalchemy
 sentence-transformers
 torch
+onnxruntime  # light e5 of the public API
 pypdf
 httpx
 fsrs==6.3.4
