@@ -111,8 +111,9 @@ Set it up (all free, no card):
    Index both books from your computer:
    `$env:DATABASE_URL="<public database>"; uv run python -m rag.ingest data-science`, then
    `statistics` (after `python -m scripts.download_book <id>` if the PDF is missing).
-2. **API**: import the repository a second time on Vercel, root directory `./` (`vercel.json`
-   does the rest). Variables: `DATABASE_URL`, `GROQ_API_KEY` (console.groq.com/keys),
+2. **API**: import the repository a second time on Vercel, root directory `./`, framework FastAPI,
+   install command `uv pip install -r requirements-public.txt`, build command
+   `python -m scripts.fetch_model`. Variables: `DATABASE_URL`, `GROQ_API_KEY` (console.groq.com/keys),
    `PUBLIC_API_SECRET` (32+ random characters) and `VERCEL_SUPPORT_LARGE_FUNCTIONS=1` (the
    function is 410 MB; beyond 250 MB Vercel calls it a large function, in beta).
 3. **Site**: in the first project, add `LIVE_API_URL` (address of the API, no final slash) and the

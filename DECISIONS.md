@@ -467,3 +467,6 @@ Format : contexte, options, choix, pourquoi (5 lignes max par décision).
 
 ### S23-6 Traduire les erreurs de Groq
 - Le client Groq lève ses propres erreurs, inconnues de `agent/llm.py`. Choix : une sous-classe `GroqChat` qui les traduit en erreurs LangChain et impose le schéma JSON strict. Attente maximale de 10 s en public (`LLM_MAX_WAIT_S`) : un quota du jour échoue tout de suite.
+
+### S23-7 Pas de `vercel.json` à la racine
+- Constaté : avec ce fichier (prévu pour l'API), le projet Vercel du site échouait à chaque push ; la version précédente restait en ligne. Choix : les trois réglages de l'API se saisissent dans son propre projet Vercel (README). Leçon : regarder aussi le statut Vercel du commit avant de fusionner, pas seulement la CI.
