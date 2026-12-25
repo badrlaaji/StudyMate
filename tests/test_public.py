@@ -34,7 +34,7 @@ ROUTE = {"route": "answer", "lang": "en", "search_query": "What is k-means?"}
 def open_model(monkeypatch):
     """The real client, whose network is replaced: open_model(respond) -> llm, sent."""
     monkeypatch.setenv("LLM_PROVIDER", "openrouter")
-    monkeypatch.setenv("LLM_MODEL", "prime-intellect/intellect-4:free")
+    monkeypatch.setenv("LLM_MODEL", "recursive/flint-v1.1:free")
     monkeypatch.setenv("OPENROUTER_API_KEY", "fake-key")
     monkeypatch.setenv("LLM_OFFLINE", "0")
     monkeypatch.setenv("LLM_MAX_WAIT_S", "10")
@@ -76,8 +76,8 @@ def test_the_open_model_gets_a_strict_schema_and_private_hosts(open_model, tmp_p
     assert invoke_structured(Route, "q", llm=llm, cache_dir=tmp_path) == Route(**ROUTE)
     assert str(sent[0].url) == "https://openrouter.ai/api/v1/chat/completions"
     body = json.loads(sent[0].content)
-    assert body["model"] == "prime-intellect/intellect-4:free"
-    assert body["provider"] == {"require_parameters": True, "data_collection": "deny"}
+    assert body["model"] == "recursive/flint-v1.1:free"
+    assert body["provider"] == {"data_collection": "deny"}
     schema = body["response_format"]["json_schema"]
     assert schema["strict"] is True
     assert schema["schema"]["additionalProperties"] is False

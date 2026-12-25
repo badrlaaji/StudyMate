@@ -473,12 +473,12 @@ Format : contexte, options, choix, pourquoi (5 lignes max par décision).
 
 ## Étape 24 — OpenRouter à la place de Groq
 
-### S24-1 OpenRouter et INTELLECT-4
+### S24-1 OpenRouter, et un modèle gratuit provisoire
 - Contexte : Groq a bloqué l'inscription (`signup_blocked`). Choix : OpenRouter (gratuit, sans carte), validé par Badr le 25/12/2026. Remplace le choix du fournisseur de S23.
-- `gpt-oss-120b` n'y est plus gratuit. Choix provisoire : INTELLECT-4, gratuit, poids publiés sous licence MIT, schéma JSON strict annoncé. À confirmer par la mesure sur les 20 questions ; le modèle se change avec `LLM_MODEL`.
+- `gpt-oss-120b` n'y est plus gratuit. Avec `data_collection: deny`, INTELLECT-4 est refusé (sa version gratuite peut servir à l'entraînement). Flint 1.1 (Apache 2.0) passe et suit le schéma, mais il est trop lent : choix à remplacer avant toute mise en ligne (mesures dans JOURNAL.md).
 
 ### S24-2 `langchain-openai` sans classe à nous
 - OpenRouter parle le format d'OpenAI et ce client lève déjà les erreurs LangChain que `agent/llm.py` attrape. Choix : supprimer `GroqChat` (S23-6).
 
 ### S24-3 Hébergeurs et limite du jour
-- `require_parameters` : seulement les hébergeurs qui suivent le schéma ; `data_collection: deny` : seulement ceux qui ne collectent pas les textes. Limite commune : 20 questions par jour au lieu de 50, car l'offre gratuite donne 50 appels et une question en demande 2 ou 3.
+- `data_collection: deny` : jamais d'hébergeur qui s'entraîne sur les textes des visiteurs. `require_parameters` retiré : il écarte Flint, qui suit pourtant le schéma sans l'annoncer. Limite commune : 20 questions par jour au lieu de 50, car l'offre gratuite donne 50 appels et une question en demande 2 ou 3.

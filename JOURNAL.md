@@ -125,9 +125,9 @@ Format : 3 lignes par étape (fait, bloqué, chiffres mesurés).
 - **Chiffres** : paquet Vercel 410 Mo, démarrage 4,2 s, mémoire maximale 0,66 Go ; e5 int8 : hit@4 0,85 EN / 0,80 FR ; tests : 258 Python, 85 Vitest (77 avant).
 
 ## Étape 24 — OpenRouter à la place de Groq (2026-12-25)
-- **Fait** : fournisseur OpenRouter (`langchain-openai`), modèle ouvert INTELLECT-4, 20 questions par jour pour tout le site, textes du site et README à jour ; `agent/groq_chat.py` supprimé.
-- **Bloqué** : la clé OpenRouter enregistrée est refusée (401) : aucune vraie réponse n'a été obtenue. Qualité ([X]/20), nombre d'appels par question et acceptation des options `provider` restent à vérifier.
-- **Chiffres** : tests : 256 Python (+ 2 qui demandent une base), 85 Vitest.
+- **Fait** : fournisseur OpenRouter (`langchain-openai`), 20 questions par jour pour tout le site, textes du site et README à jour ; `agent/groq_chat.py` supprimé ; clé valide, premières vraies requêtes.
+- **Bloqué** : aucun modèle gratuit d'OpenRouter ne convient à un site public ; qualité ([X]/20) non mesurée. Prochaine piste : Cloudflare Workers AI (quota propre au compte).
+- **Chiffres** (essais du 25/12, 19 h 13-19 h 21 UTC) : GLM-5.3 saturé 5 fois sur 5 ; Gemma 4 31B a répondu 1 fois puis saturé 4 fois, et ignore le schéma ; INTELLECT-4 a accepté 1 requête sur 5 en une minute, et peut s'entraîner sur les textes ; Flint 1.1 : 15,5 s pour un aiguillage, plus de 75 s sans réponse pour une question. Tests : 256 Python (+ 2 qui demandent une base), 85 Vitest.
 
 ### Quota Gemini (AI Studio → Rate limit, offre gratuite)
 | Modèle | Requêtes/min | Requêtes/jour | Tokens/min | Relevé le |

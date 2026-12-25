@@ -44,8 +44,7 @@ KEY_PAGES = {
 # OpenRouter: an open model behind an OpenAI-compatible address.
 OPENROUTER_URL = "https://openrouter.ai/api/v1"
 OPENROUTER_OPTIONS = {
-    # Only hosts that follow the JSON schema, and that neither keep nor reuse the texts.
-    "provider": {"require_parameters": True, "data_collection": "deny"},
+    "provider": {"data_collection": "deny"},  # no host that trains on the texts
     "reasoning": {"effort": "low"},  # faster
 }
 MAX_OUTPUT_TOKENS = 1500

@@ -91,7 +91,7 @@ Live: <https://study-mate-ten-tawny.vercel.app>.
 ### Live questions (optional)
 
 With a second small deployment, the demo also answers **free questions and explanations**, with
-an open-weight model (INTELLECT-4, MIT license) through OpenRouter's free API:
+an open-weight model (Flint 1.1, Apache 2.0) through OpenRouter's free API:
 
 - Prepared answers, quiz and plan still come from the demo data. Only an unknown question or
   explanation goes to `api/public.py`, a reduced FastAPI app: two routes, no upload, no account,
@@ -104,8 +104,8 @@ an open-weight model (INTELLECT-4, MIT license) through OpenRouter's free API:
   instead of 470). On the 20 test questions, against the unchanged torch index: hit@4 0.85 in
   English and 0.80 in French (0.85 and 0.75 with torch); same hit@4 on an emulated CPU without
   AVX-512.
-- The visitor's text is sent to OpenRouter, which is asked to use only hosts that do not collect
-  it. The banner says where the text goes and asks for no personal information.
+- The visitor's text is sent to OpenRouter, which is asked to use only hosts that do not train
+  on it. The banner says where the text goes and asks for no personal information.
 
 Set it up (all free, no card):
 
@@ -298,7 +298,7 @@ contrast. The progress chart uses one hue with threshold lines at 3 (review) and
   only the demo mode, which never calls Gemini, is meant to be public (its live questions use
   an open model on OpenRouter, with their own daily limits).
 - **Live questions have not been scored yet**: the evaluation above was run with Gemini. With
-  `intellect-4`: [X] correct answers out of 20.
+  `flint-v1.1`: [X] correct answers out of 20.
 - **Study time is an estimate**: a face in front of the screen is not attention, and the
   manual timer trusts the student. A session counts on the day it started. The camera was
   tested with a fake camera (sample image, then a black screen), not with real people.
@@ -346,7 +346,7 @@ then `uv run python -m eval.regression`.
 
 Python 3.13 (FastAPI, LangGraph, LangChain, sentence-transformers, PyTorch CPU, pypdf, asyncpg,
 py-fsrs, MLflow tracing),
-Gemini `gemini-3.5-flash-lite` with Pydantic structured outputs, INTELLECT-4 on OpenRouter and ONNX
+Gemini `gemini-3.5-flash-lite` with Pydantic structured outputs, Flint 1.1 on OpenRouter and ONNX
 Runtime (live questions of the public demo), PostgreSQL + pgvector (Neon in
 development), Next.js 16 + React 19 + react-pdf + Recharts, Spring Boot 4.1 + Java 21, GitHub
 Actions, Docker Compose. Design decisions are logged in [DECISIONS.md](DECISIONS.md) and the
