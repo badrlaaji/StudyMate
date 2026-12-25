@@ -120,7 +120,8 @@ Format : 3 lignes par étape (fait, bloqué, chiffres mesurés).
 
 ## Étape 23 — Questions libres dans la démo publique (2026-12-25)
 - **Fait** : API publique réduite (`api/public.py`) avec un modèle ouvert sur Groq, e5 sans torch, limites par visiteur et par jour, retour aux réponses préparées en cas de panne, bandeau qui prévient l'utilisateur, configuration Vercel, job CI `public`.
-- **Bloqué** : pas encore de clé Groq : tout le parcours est testé avec un faux serveur Groq ; la qualité des réponses de `gpt-oss-120b` reste à mesurer ([X]/20). Pas encore déployé.
+- **Bloqué** : pas encore de clé Groq : tout le parcours est testé avec un faux serveur Groq ; la qualité des réponses de `gpt-oss-120b` reste à mesurer ([X]/20). L'API publique n'est pas encore déployée.
+- **En ligne** (2026-12-25) : la démo simple (`main`) est sur https://study-mate-ten-tawny.vercel.app. Vérifié sur le vrai site : pages, réponse avec citations, Feynman, quiz complet, affichage téléphone, démarrage de la caméra (fausse caméra) ; 0 erreur dans le navigateur.
 - **Chiffres** : paquet Vercel 410 Mo, démarrage 4,2 s, mémoire maximale 0,66 Go ; e5 int8 : hit@4 0,85 EN / 0,80 FR ; tests : 258 Python, 85 Vitest (77 avant).
 
 ### Quota Gemini (AI Studio → Rate limit, offre gratuite)

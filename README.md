@@ -11,8 +11,8 @@ It ships with two courses — *Principles of Data Science* (chapters 6-7, machin
 deep learning; the fully evaluated reference course) and *Introductory Statistics 2e*
 (chapter 12, regression and correlation) — and **a new course is added with one command**.
 
-> Demo video (2 min): coming soon. A **public demo without any AI call** can be hosted from
-> this repository: see [Public demo](#public-demo).
+> **[Try the live demo](https://study-mate-ten-tawny.vercel.app)** (no account needed).
+> How it works: [Public demo](#public-demo). Demo video (2 min): coming soon.
 
 ![Ask the book: a verified answer, page 327 opened with the cited passage highlighted](docs/img/study-desk.png)
 
@@ -85,7 +85,8 @@ or with Docker: `docker build -t studymate-web frontend` then
 
 Host it, for example on Vercel (Hobby plan, personal non-commercial use): import the GitHub
 repository, set the root directory to `frontend`, add the environment variable `DEMO_MODE=1`,
-deploy. Nothing else is needed: no secret, no database. Live link: [X] (not deployed yet).
+deploy. Nothing else is needed: no secret, no database.
+Live: <https://study-mate-ten-tawny.vercel.app>.
 
 ### Live questions (optional)
 
