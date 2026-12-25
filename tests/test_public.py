@@ -27,15 +27,16 @@ SECRET = "a-shared-secret-for-the-tests"
 ROUTE = {"route": "answer", "lang": "en", "search_query": "What is k-means?"}
 
 
-# --- Open model through OpenRouter --------------------------------------------
+# --- Open model on Cloudflare -------------------------------------------------
 
 
 @pytest.fixture
 def open_model(monkeypatch):
     """The real client, whose network is replaced: open_model(respond) -> llm, sent."""
-    monkeypatch.setenv("LLM_PROVIDER", "openrouter")
-    monkeypatch.setenv("LLM_MODEL", "recursive/flint-v1.1:free")
-    monkeypatch.setenv("OPENROUTER_API_KEY", "fake-key")
+    monkeypatch.setenv("LLM_PROVIDER", "cloudflare")
+    monkeypatch.setenv("LLM_MODEL", "@cf/openai/gpt-oss-120b")
+    monkeypatch.setenv("CLOUDFLARE_API_TOKEN", "fake-token")
+    monkeypatch.setenv("CLOUDFLARE_ACCOUNT_ID", "my-account")
     monkeypatch.setenv("LLM_OFFLINE", "0")
     monkeypatch.setenv("LLM_MAX_WAIT_S", "10")
 
@@ -65,19 +66,19 @@ def completion(content: dict) -> httpx.Response:
 
 
 def test_the_missing_key_is_named(open_model, monkeypatch):
-    monkeypatch.setenv("OPENROUTER_API_KEY", "")
-    with pytest.raises(AppError, match="OPENROUTER_API_KEY") as caught:
+    monkeypatch.setenv("CLOUDFLARE_API_TOKEN", "")
+    with pytest.raises(AppError, match="CLOUDFLARE_API_TOKEN") as caught:
         get_llm()
     assert caught.value.code == "llm_key"
 
 
-def test_the_open_model_gets_a_strict_schema_and_private_hosts(open_model, tmp_path):
+def test_the_open_model_gets_a_strict_schema(open_model, tmp_path):
     llm, sent = open_model(lambda request: completion(ROUTE))
     assert invoke_structured(Route, "q", llm=llm, cache_dir=tmp_path) == Route(**ROUTE)
-    assert str(sent[0].url) == "https://openrouter.ai/api/v1/chat/completions"
+    assert sent[0].url.path == "/client/v4/accounts/my-account/ai/v1/chat/completions"
     body = json.loads(sent[0].content)
-    assert body["model"] == "recursive/flint-v1.1:free"
-    assert body["provider"] == {"data_collection": "deny"}
+    assert body["model"] == "@cf/openai/gpt-oss-120b"
+    assert body["reasoning_effort"] == "low"
     schema = body["response_format"]["json_schema"]
     assert schema["strict"] is True
     assert schema["schema"]["additionalProperties"] is False

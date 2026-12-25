@@ -35,18 +35,15 @@ RETRYABLE = (ModelRateLimitError, ModelAPIError)
 UNREACHABLE = (ModelConnectionError, ModelTimeoutError)
 KEY_NAMES = {
     "gemini": ("GOOGLE_API_KEY", "GEMINI_API_KEY"),
-    "openrouter": ("OPENROUTER_API_KEY",),
+    "cloudflare": ("CLOUDFLARE_API_TOKEN",),
 }
 KEY_PAGES = {
     "gemini": "aistudio.google.com/apikey",
-    "openrouter": "openrouter.ai/settings/keys",
+    "cloudflare": "dash.cloudflare.com/profile/api-tokens",
 }
-# OpenRouter: an open model behind an OpenAI-compatible address.
-OPENROUTER_URL = "https://openrouter.ai/api/v1"
-OPENROUTER_OPTIONS = {
-    "provider": {"data_collection": "deny"},  # no host that trains on the texts
-    "reasoning": {"effort": "low"},  # faster
-}
+# Cloudflare Workers AI: an open model behind an OpenAI-compatible address.
+CLOUDFLARE_URL = "https://api.cloudflare.com/client/v4/accounts/{account}/ai/v1"
+REASONING_EFFORT = "low"  # little thinking: faster, and saves the free quota
 MAX_OUTPUT_TOKENS = 1500
 # REST errors say "'retryDelay': '37s'", gRPC ones "retry_delay { seconds: 37".
 RETRY_DELAY = re.compile(r"retry_?delay\D{0,20}?(\d+(?:\.\d+)?)", re.IGNORECASE)
@@ -66,7 +63,7 @@ OFFLINE_MESSAGE = (
 
 
 def llm_provider() -> str:
-    """LLM_PROVIDER of .env: "gemini" (full version) or "openrouter" (public API)."""
+    """LLM_PROVIDER of .env: "gemini" (full version) or "cloudflare" (public API)."""
     provider = get_env("LLM_PROVIDER")
     if provider not in KEY_NAMES:
         raise ValueError(f"Unsupported LLM_PROVIDER: {provider}")
@@ -100,15 +97,15 @@ def gemini_llm() -> BaseChatModel:
     )
 
 
-def openrouter_llm() -> BaseChatModel:
-    """An open-weight model served through OpenRouter, for the public API."""
+def cloudflare_llm() -> BaseChatModel:
+    """An open-weight model hosted by Cloudflare, for the public API."""
     from langchain_openai import ChatOpenAI
 
     return ChatOpenAI(
         model=get_env("LLM_MODEL"),
-        base_url=OPENROUTER_URL,
-        api_key=get_env("OPENROUTER_API_KEY"),
-        extra_body=OPENROUTER_OPTIONS,
+        base_url=CLOUDFLARE_URL.format(account=get_env("CLOUDFLARE_ACCOUNT_ID")),
+        api_key=get_env("CLOUDFLARE_API_TOKEN"),
+        reasoning_effort=REASONING_EFFORT,
         max_tokens=MAX_OUTPUT_TOKENS,
         max_retries=0,
         timeout=TIMEOUT_S,
@@ -120,7 +117,7 @@ def get_llm() -> BaseChatModel:
     provider = llm_provider()
     if not has_llm_key():
         raise key_error()
-    return openrouter_llm() if provider == "openrouter" else gemini_llm()
+    return cloudflare_llm() if provider == "cloudflare" else gemini_llm()
 
 
 def retry_delay(error: Exception) -> float:

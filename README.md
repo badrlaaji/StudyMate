@@ -91,21 +91,23 @@ Live: <https://study-mate-ten-tawny.vercel.app>.
 ### Live questions (optional)
 
 With a second small deployment, the demo also answers **free questions and explanations**, with
-an open-weight model (Flint 1.1, Apache 2.0) through OpenRouter's free API:
+an open-weight model (`gpt-oss-120b`, Apache 2.0) on Cloudflare Workers AI:
 
 - Prepared answers, quiz and plan still come from the demo data. Only an unknown question or
   explanation goes to `api/public.py`, a reduced FastAPI app: two routes, no upload, no account,
   no Spring. Same agent, same citation check, same score computed by code.
-- **Limits**: 8 questions per visitor and 20 for everybody per day, counted in PostgreSQL. The IP
+- **Limits**: 8 questions per visitor and 100 for everybody per day, counted in PostgreSQL. The IP
   address is never stored, only a keyed hash that changes every day; past days are deleted. When
-  a limit or OpenRouter's quota (50 free calls per day) is reached, the page says so and the
-  prepared answers keep working.
+  a limit or Cloudflare's free quota (10,000 neurons per day, about 61 per question) is reached,
+  the page says so and the prepared answers keep working.
+- **Measured** on the 20 test questions and 5 traps, with the real agent: 17/20 correct in
+  English, 16/20 in French, 5/5 traps refused in both; median 4.5 s and 4.8 s per question.
 - **No torch**: questions are embedded with the int8 ONNX file of the same e5 model (118 MB
   instead of 470). On the 20 test questions, against the unchanged torch index: hit@4 0.85 in
   English and 0.80 in French (0.85 and 0.75 with torch); same hit@4 on an emulated CPU without
   AVX-512.
-- The visitor's text is sent to OpenRouter, which is asked to use only hosts that do not train
-  on it. The banner says where the text goes and asks for no personal information.
+- The visitor's text is sent to Cloudflare, whose documentation says it is not used to train
+  models. The banner says where the text goes and asks for no personal information.
 
 Set it up (all free, no card):
 
@@ -116,7 +118,8 @@ Set it up (all free, no card):
 2. **API**: import the repository a second time on Vercel, root directory `./`, framework FastAPI,
    install command `uv pip install -r requirements-public.txt`, build command
    `python -m scripts.fetch_model`. Variables: `DATABASE_URL`,
-   `OPENROUTER_API_KEY` (openrouter.ai/settings/keys),
+   `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` (dash.cloudflare.com, Workers AI, *Use REST
+   API*),
    `PUBLIC_API_SECRET` (32+ random characters) and `VERCEL_SUPPORT_LARGE_FUNCTIONS=1` (the
    function is 410 MB; beyond 250 MB Vercel calls it a large function, in beta).
 3. **Site**: in the first project, add `LIVE_API_URL` (address of the API, no final slash) and the
@@ -296,9 +299,9 @@ contrast. The progress chart uses one hue with threshold lines at 3 (review) and
 - **Free tier**: rate limits and occasional 503 errors from Gemini; the code waits and retries
   once. The full app is not deployed publicly (the free tier does not allow it for EU/UK users):
   only the demo mode, which never calls Gemini, is meant to be public (its live questions use
-  an open model on OpenRouter, with their own daily limits).
-- **Live questions have not been scored yet**: the evaluation above was run with Gemini. With
-  `flint-v1.1`: [X] correct answers out of 20.
+  an open model on Cloudflare, with their own daily limits).
+- **Two models, two scores**: the evaluation above was run with Gemini. The live questions of the
+  public demo use `gpt-oss-120b` (17/20 in English, 16/20 in French).
 - **Study time is an estimate**: a face in front of the screen is not attention, and the
   manual timer trusts the student. A session counts on the day it started. The camera was
   tested with a fake camera (sample image, then a black screen), not with real people.
@@ -346,7 +349,7 @@ then `uv run python -m eval.regression`.
 
 Python 3.13 (FastAPI, LangGraph, LangChain, sentence-transformers, PyTorch CPU, pypdf, asyncpg,
 py-fsrs, MLflow tracing),
-Gemini `gemini-3.5-flash-lite` with Pydantic structured outputs, Flint 1.1 on OpenRouter and ONNX
+Gemini `gemini-3.5-flash-lite` with Pydantic structured outputs, `gpt-oss-120b` on Cloudflare and ONNX
 Runtime (live questions of the public demo), PostgreSQL + pgvector (Neon in
 development), Next.js 16 + React 19 + react-pdf + Recharts, Spring Boot 4.1 + Java 21, GitHub
 Actions, Docker Compose. Design decisions are logged in [DECISIONS.md](DECISIONS.md) and the

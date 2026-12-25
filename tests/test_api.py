@@ -13,7 +13,14 @@ from fastapi.testclient import TestClient
 from sqlalchemy.exc import OperationalError, ProgrammingError
 
 import api.main as main
-from agent.feynman import IdeaVerdict, Judgement, feynman_score, grade, round_half_up
+from agent.feynman import (
+    IdeaVerdict,
+    Judgement,
+    Mistake,
+    feynman_score,
+    grade,
+    round_half_up,
+)
 from agent.quiz import QuizQuestion
 from course.courses import Course, Registry
 from course.notions import Catalog, KeyIdea, Notion
@@ -167,13 +174,25 @@ def test_round_half_up_differs_from_python_round():
 def test_grade_ignores_unknown_indexes_and_uses_the_language():
     judgement = Judgement(
         ideas=[IdeaVerdict(index=0, covered=True), IdeaVerdict(index=9, covered=True)],
-        errors=["Wrong claim."],
+        errors=[Mistake(quote="il est supervisé", correction="Non supervisé.")],
         follow_up="Why?",
     )
-    result = grade(NOTION, judgement, "fr")
+    result = grade(NOTION, judgement, "Je crois qu'il est  Supervisé !", "fr")
     assert result["covered"] == ["Idée numéro 0."]
     assert len(result["missing"]) == 3
+    assert result["errors"] == ["“il est supervisé” → Non supervisé."]
     assert result["score"] == 0  # round_half_up(5 x 1/4 = 1.25) = 1, minus 1 error
+
+
+@pytest.mark.parametrize("quote", ["", "...", "never says it is unsupervised"])
+def test_an_error_the_student_did_not_write_is_dropped(quote):
+    judgement = Judgement(
+        ideas=[IdeaVerdict(index=i, covered=True) for i in range(4)],
+        errors=[Mistake(quote=quote, correction="It is unsupervised.")],
+        follow_up="Why?",
+    )
+    result = grade(NOTION, judgement, "K-means moves the centers.", "en")
+    assert result["errors"] == [] and result["score"] == 5
 
 
 # --- endpoints ------------------------------------------------------------------

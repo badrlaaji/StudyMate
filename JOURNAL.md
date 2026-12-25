@@ -129,6 +129,11 @@ Format : 3 lignes par étape (fait, bloqué, chiffres mesurés).
 - **Bloqué** : aucun modèle gratuit d'OpenRouter ne convient à un site public ; qualité ([X]/20) non mesurée. Prochaine piste : Cloudflare Workers AI (quota propre au compte).
 - **Chiffres** (essais du 25/12, 19 h 13-19 h 21 UTC) : GLM-5.3 saturé 5 fois sur 5 ; Gemma 4 31B a répondu 1 fois puis saturé 4 fois, et ignore le schéma ; INTELLECT-4 a accepté 1 requête sur 5 en une minute, et peut s'entraîner sur les textes ; Flint 1.1 : 15,5 s pour un aiguillage, plus de 75 s sans réponse pour une question. Tests : 256 Python (+ 2 qui demandent une base), 85 Vitest.
 
+## Étape 25 — Cloudflare Workers AI (2026-12-25)
+- **Fait** : fournisseur Cloudflare avec `gpt-oss-120b` ; limite de 100 questions par jour ; erreurs Feynman vérifiées par le code ; parcours complet testé dans le navigateur avec le vrai modèle (question libre EN et FR, hors sujet, réponse préparée, Feynman).
+- **Bloqué** : API publique pas encore déployée (base Neon publique et deuxième projet Vercel à créer). Feynman à revérifier avec Gemini.
+- **Chiffres** : 17/20 EN et 16/20 FR (Gemini : 16/20 et 18/20), pièges 5/5 et 5/5 ; médiane 4,5 s et 4,8 s, maximum 7,7 s ; 100 appels, 71 384 jetons lus, 11 480 écrits, 3 054 neurons calculés avec le tarif publié. Feynman, 20 explications : 12 erreurs relevées avant et après ; un oubli compté comme erreur avant, aucun après. Tests : 259 Python (+ 2 qui demandent une base), 85 Vitest.
+
 ### Quota Gemini (AI Studio → Rate limit, offre gratuite)
 | Modèle | Requêtes/min | Requêtes/jour | Tokens/min | Relevé le |
 | --- | --- | --- | --- | --- |

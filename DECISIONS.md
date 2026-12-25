@@ -482,3 +482,13 @@ Format : contexte, options, choix, pourquoi (5 lignes max par décision).
 
 ### S24-3 Hébergeurs et limite du jour
 - `data_collection: deny` : jamais d'hébergeur qui s'entraîne sur les textes des visiteurs. `require_parameters` retiré : il écarte Flint, qui suit pourtant le schéma sans l'annoncer. Limite commune : 20 questions par jour au lieu de 50, car l'offre gratuite donne 50 appels et une question en demande 2 ou 3.
+
+## Étape 25 — Cloudflare Workers AI, et des erreurs Feynman vérifiées
+
+### S25-1 Cloudflare à la place d'OpenRouter
+- Contexte : les modèles gratuits d'OpenRouter sont partagés entre tous ses utilisateurs, donc saturés ou trop lents (étape 24). Choix, validé par Badr le 25/12/2026 : Cloudflare Workers AI, avec un quota propre au compte, et `gpt-oss-120b`. Remplace S24-1 et S24-3 ; `langchain-openai` reste (S24-2).
+- Une question coûte environ 61 neurons sur 10 000 gratuits par jour : limite commune à 100 questions par jour, soit environ 60 % du quota.
+
+### S25-2 Une erreur Feynman doit citer l'étudiant
+- Constaté : `gpt-oss-120b` comptait parfois un oubli comme une erreur (bonne explication notée 0/5), malgré la consigne. Choix : le modèle cite les mots faux et le code ne garde que les erreurs dont la citation est dans l'explication, comme pour les pages citées.
+- Vaut aussi pour la version complète avec Gemini, non remesurée faute de clé ici.

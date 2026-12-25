@@ -25,8 +25,8 @@ from rag.store import get_engine
 
 # Default settings of this API; the keys and addresses come from the host's secrets.
 SETTINGS = {
-    "LLM_PROVIDER": "openrouter",
-    "LLM_MODEL": "recursive/flint-v1.1:free",
+    "LLM_PROVIDER": "cloudflare",
+    "LLM_MODEL": "@cf/openai/gpt-oss-120b",
     "LLM_MAX_WAIT_S": "10",  # a visitor does not wait a minute
     "LLM_CACHE_DIR": "/tmp/studymate-llm",  # the only writable folder on the host
     "EMBEDDING_BACKEND": "onnx",

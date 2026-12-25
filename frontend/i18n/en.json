@@ -213,7 +213,7 @@
   },
   "demo": {
     "banner": "Public demo: these answers were computed in advance with the real pipeline. No AI call is made here, and your scores stay in this browser.",
-    "bannerLive": "Public demo: the example questions were answered in advance. Any other question is sent to an open AI model through OpenRouter, a few times a day per visitor: do not write personal information. Your scores stay in this browser.",
+    "bannerLive": "Public demo: the example questions were answered in advance. Any other question is sent to an open AI model hosted by Cloudflare, a few times a day per visitor: do not write personal information. Your scores stay in this browser.",
     "repo": "Run the full version locally",
     "onlyExamples": "The public demo only answers its example questions: pick one below, or ask for a quiz or a revision plan. Install StudyMate locally to ask anything.",
     "badge": "Demo: example questions only",
