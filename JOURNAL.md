@@ -138,6 +138,7 @@ Format : 3 lignes par étape (fait, bloqué, chiffres mesurés).
 - **Fait** : modèle e5 téléchargé au démarrage (`rag/fetch_model.py`), installation réduite (`scripts/install_public.sh`), statistiques d'`onnxruntime` coupées, contrôle de taille en CI. Le paquet construit par l'outil de Vercel a été démarré tel quel et répond avec le vrai modèle.
 - **Bloqué** : premier déploiement de l'API refusé (410 Mo). Relancé après la fusion, avec la nouvelle commande d'installation dans les réglages du projet Vercel. L'API est maintenant en ligne : `/health` répond `ok`, donc la base est lue et le modèle est chargé.
 - **Chiffres** : paquet 410 → 208 Mo (limite 225) ; démarrage 12,9 s avec le téléchargement ; mémoire maximale 0,8 Go ; réponses en 5,2 s et 2,3 s. Tests : 261 Python (+ 2 qui demandent une base), 85 Vitest.
+- **Site public testé** : 7 appels en direct sur 7 ont abouti, dont 6 chronométrés entre 4,6 et 10,4 s (FR et EN, les deux livres, Feynman) ; les 2 questions hors du cours sont refusées ; réponses préparées en 0,2 s ; aucune erreur de page.
 
 ### Quota Gemini (AI Studio → Rate limit, offre gratuite)
 | Modèle | Requêtes/min | Requêtes/jour | Tokens/min | Relevé le |
