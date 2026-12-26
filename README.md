@@ -122,7 +122,8 @@ Set it up (all free, no card):
    225 MB: the embedding model (135 MB) is downloaded when the API starts, so the first question
    after a pause takes longer.
 3. **Site**: in the first project, add `LIVE_API_URL` (address of the API, no final slash) and the
-   same `PUBLIC_API_SECRET`, then redeploy. Without them, the demo calls nothing.
+   same `PUBLIC_API_SECRET`, then redeploy. Use the production domain of the API: the address of a
+   single deployment asks visitors to log in to Vercel. Without them, the demo calls nothing.
 
 ## Add your own course
 
