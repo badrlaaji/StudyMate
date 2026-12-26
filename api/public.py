@@ -21,6 +21,7 @@ from config import get_env
 from course.courses import get_course, load_registry, notions_path
 from course.notions import Notion, load_catalog
 from rag.embeddings import load_model, model_name
+from rag.fetch_model import fetch_model
 from rag.store import get_engine
 
 # Default settings of this API; the keys and addresses come from the host's secrets.
@@ -29,6 +30,7 @@ SETTINGS = {
     "LLM_MODEL": "@cf/openai/gpt-oss-120b",
     "LLM_MAX_WAIT_S": "10",  # a visitor does not wait a minute
     "LLM_CACHE_DIR": "/tmp/studymate-llm",  # the only writable folder on the host
+    "ONNX_MODEL_DIR": "/tmp/studymate-e5",
     "EMBEDDING_BACKEND": "onnx",
 }
 
@@ -54,6 +56,7 @@ async def lifespan(app: FastAPI):
     # Next.js answers them from the prepared data.
     app.state.graph = build_graph(app.state.engine, None, app.state.registry, {})
     await prepare(app.state.engine)
+    await asyncio.to_thread(fetch_model)  # a few seconds, at the first start only
     await asyncio.to_thread(load_model, model_name())
     yield
     await app.state.engine.dispose()

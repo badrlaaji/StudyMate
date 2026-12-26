@@ -1,7 +1,7 @@
 """Light e5 for the public API: the int8 ONNX file of the same model, without torch.
 
 Only used with EMBEDDING_BACKEND=onnx, to embed questions; the books are indexed with
-torch. Files: uv run python -m scripts.fetch_model
+torch. The files come from rag/fetch_model.py
 """
 
 from pathlib import Path
@@ -10,12 +10,18 @@ import numpy as np
 import onnxruntime
 from tokenizers import Tokenizer
 
-from config import ROOT
+from config import ROOT, get_env
 
-MODEL_DIR = ROOT / "models" / "e5-small-onnx"
+DEFAULT_DIR = "models/e5-small-onnx"
 MODEL_FILE = "model.onnx"
 TOKENIZER_FILE = "tokenizer.json"
 MAX_TOKENS = 512
+onnxruntime.disable_telemetry_events()  # no usage statistics sent to Microsoft
+
+
+def model_dir() -> Path:
+    """ONNX_MODEL_DIR (relative to the project) if set, else models/e5-small-onnx."""
+    return ROOT / get_env("ONNX_MODEL_DIR", DEFAULT_DIR)
 
 
 def mean_pooling(hidden: np.ndarray, mask: np.ndarray) -> np.ndarray:
@@ -26,7 +32,8 @@ def mean_pooling(hidden: np.ndarray, mask: np.ndarray) -> np.ndarray:
 class OnnxModel:
     """Same encode() as SentenceTransformer, for the few options this project uses."""
 
-    def __init__(self, folder: Path = MODEL_DIR) -> None:
+    def __init__(self) -> None:
+        folder = model_dir()
         self.tokenizer = Tokenizer.from_file(str(folder / TOKENIZER_FILE))
         self.tokenizer.enable_truncation(MAX_TOKENS)
         pad_id = self.tokenizer.token_to_id("<pad>")

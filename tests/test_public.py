@@ -1,6 +1,7 @@
 """Tests of the public API: open model, light e5, limits, routes (no network)."""
 
 import asyncio
+import hashlib
 import json
 import os
 from datetime import date
@@ -19,8 +20,9 @@ from api import limits, public
 from course.courses import load_registry, notions_path
 from course.notions import load_catalog
 from errors import AppError
+from rag import fetch_model as fetcher
 from rag.embeddings import load_model
-from rag.onnx_model import OnnxModel, mean_pooling
+from rag.onnx_model import OnnxModel, mean_pooling, model_dir
 from rag.store import get_engine
 
 SECRET = "a-shared-secret-for-the-tests"
@@ -114,6 +116,37 @@ def test_the_open_model_is_unreachable(open_model, tmp_path):
 def test_mean_pooling_ignores_padding():
     hidden = np.array([[[1.0, 3.0], [3.0, 5.0], [100.0, 100.0]]])
     assert mean_pooling(hidden, np.array([[1, 1, 0]])).tolist() == [[2.0, 4.0]]
+
+
+@pytest.fixture
+def model_host(monkeypatch, tmp_path):
+    """An empty model folder, and a fake Hugging Face that counts the downloads."""
+    monkeypatch.setenv("ONNX_MODEL_DIR", str(tmp_path / "e5"))
+    digest = hashlib.sha256(b"weights").hexdigest()
+    monkeypatch.setattr(fetcher, "FILES", {"model.onnx": ("onnx/m.onnx", digest)})
+    host = SimpleNamespace(content=b"weights", calls=0)
+
+    def fake_get(url, **options):
+        host.calls += 1
+        request = httpx.Request("GET", url)
+        return httpx.Response(200, content=host.content, request=request)
+
+    monkeypatch.setattr(fetcher.httpx, "get", fake_get)
+    return host
+
+
+def test_the_model_is_downloaded_once(model_host):
+    fetcher.fetch_model()
+    fetcher.fetch_model()
+    assert (model_dir() / "model.onnx").read_bytes() == b"weights"
+    assert model_host.calls == 1
+
+
+def test_a_modified_model_is_refused(model_host):
+    model_host.content = b"something else"
+    with pytest.raises(RuntimeError, match="SHA-256"):
+        fetcher.fetch_model()
+    assert not (model_dir() / "model.onnx").exists()
 
 
 def test_onnx_model_encodes_in_batches():

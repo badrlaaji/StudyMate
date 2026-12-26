@@ -1,6 +1,11 @@
 # Public API only (api/public.py on Vercel): no torch, no Gemini, no MLflow.
 #   uv pip compile --python-version 3.13 --python-platform linux --no-annotate --no-header \
-#     --exclude-newer <date> -c requirements.txt requirements-public.in -o requirements-public.txt
+#     --exclude-newer <date> -c requirements.txt --no-emit-package hf-xet \
+#     --no-emit-package huggingface-hub --no-emit-package fsspec --no-emit-package filelock \
+#     --no-emit-package click --no-emit-package zstandard \
+#     requirements-public.in -o requirements-public.txt
+# The packages left out (40 MB) are never imported here; install with --no-deps, see
+# scripts/install_public.sh.
 fastapi
 pydantic
 langgraph

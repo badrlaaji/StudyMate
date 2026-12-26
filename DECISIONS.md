@@ -492,3 +492,13 @@ Format : contexte, options, choix, pourquoi (5 lignes max par décision).
 ### S25-2 Une erreur Feynman doit citer l'étudiant
 - Constaté : `gpt-oss-120b` comptait parfois un oubli comme une erreur (bonne explication notée 0/5), malgré la consigne. Choix : le modèle cite les mots faux et le code ne garde que les erreurs dont la citation est dans l'explication, comme pour les pages citées.
 - Vaut aussi pour la version complète avec Gemini, non remesurée faute de clé ici.
+
+## Étape 26 — Un paquet qui tient dans la limite de Vercel
+
+### S26-1 Télécharger le modèle au démarrage
+- Contexte : l'API (410 Mo) était refusée par Vercel (225 Mo). L'option « large functions » (bêta) ne peut pas être remplie dans l'interface du projet et n'était pas active. Choix : le modèle e5 (135 Mo) est téléchargé dans `/tmp` au démarrage, avec révision fixe et SHA-256.
+- Prix à payer : environ 13 s au premier démarrage (mesuré hors de Vercel), et une dépendance à Hugging Face ; en cas d'échec, les réponses préparées marchent toujours.
+
+### S26-2 Installer seulement ce qui sert
+- `scripts/install_public.sh` installe la liste figée avec `--no-deps`, sans six paquets jamais importés ici (40 Mo), et supprime le deuxième moteur d'`onnxruntime` (35 Mo), réservé aux programmes en C. La CI vérifie que l'installation reste sous 200 Mo.
+- Les statistiques d'usage qu'`onnxruntime` envoie à Microsoft sont coupées.

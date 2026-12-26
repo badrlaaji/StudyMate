@@ -134,6 +134,11 @@ Format : 3 lignes par étape (fait, bloqué, chiffres mesurés).
 - **Bloqué** : API publique pas encore déployée (base Neon publique et deuxième projet Vercel à créer). Feynman à revérifier avec Gemini.
 - **Chiffres** : 17/20 EN et 16/20 FR (Gemini : 16/20 et 18/20), pièges 5/5 et 5/5 ; médiane 4,5 s et 4,8 s, maximum 7,7 s ; 100 appels, 71 384 jetons lus, 11 480 écrits, 3 054 neurons calculés avec le tarif publié. Feynman, 20 explications : 12 erreurs relevées avant et après ; un oubli compté comme erreur avant, aucun après. Tests : 259 Python (+ 2 qui demandent une base), 85 Vitest.
 
+## Étape 26 — Paquet de l'API sous la limite de Vercel (2026-12-26)
+- **Fait** : modèle e5 téléchargé au démarrage (`rag/fetch_model.py`), installation réduite (`scripts/install_public.sh`), statistiques d'`onnxruntime` coupées, contrôle de taille en CI. Le paquet construit par l'outil de Vercel a été démarré tel quel et répond avec le vrai modèle.
+- **Bloqué** : premier déploiement de l'API refusé (410 Mo) ; à relancer avec la nouvelle commande d'installation.
+- **Chiffres** : paquet 410 → 208 Mo (limite 225) ; démarrage 12,9 s avec le téléchargement ; mémoire maximale 0,8 Go ; réponses en 5,2 s et 2,3 s. Tests : 261 Python (+ 2 qui demandent une base), 85 Vitest.
+
 ### Quota Gemini (AI Studio → Rate limit, offre gratuite)
 | Modèle | Requêtes/min | Requêtes/jour | Tokens/min | Relevé le |
 | --- | --- | --- | --- | --- |

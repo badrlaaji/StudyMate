@@ -116,12 +116,11 @@ Set it up (all free, no card):
    `$env:DATABASE_URL="<public database>"; uv run python -m rag.ingest data-science`, then
    `statistics` (after `python -m scripts.download_book <id>` if the PDF is missing).
 2. **API**: import the repository a second time on Vercel, root directory `./`, framework FastAPI,
-   install command `uv pip install -r requirements-public.txt`, build command
-   `python -m scripts.fetch_model`. Variables: `DATABASE_URL`,
+   install command `sh scripts/install_public.sh`, no build command. Variables: `DATABASE_URL`,
    `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` (dash.cloudflare.com, Workers AI, *Use REST
-   API*),
-   `PUBLIC_API_SECRET` (32+ random characters) and `VERCEL_SUPPORT_LARGE_FUNCTIONS=1` (the
-   function is 410 MB; beyond 250 MB Vercel calls it a large function, in beta).
+   API*), and `PUBLIC_API_SECRET` (32+ random characters). The bundle is 208 MB for a limit of
+   225 MB: the embedding model (135 MB) is downloaded when the API starts, so the first question
+   after a pause takes longer.
 3. **Site**: in the first project, add `LIVE_API_URL` (address of the API, no final slash) and the
    same `PUBLIC_API_SECRET`, then redeploy. Without them, the demo calls nothing.
 

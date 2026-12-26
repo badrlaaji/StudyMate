@@ -135,8 +135,9 @@ jobs:
       - name: Install and start
         run: |
           uv venv --python 3.13
-          uv pip install -r requirements-public.txt
-          uv run --no-project python -m scripts.fetch_model
+          . .venv/bin/activate
+          sh scripts/install_public.sh
+          test "$(du -sm --apparent-size .venv/lib | cut -f1)" -lt 200  # Vercel: 225 MB
           uv pip install uvicorn==0.56.0  # Vercel brings its own server
           uv run --no-project uvicorn server:app --port 8001 &
           curl -sf --retry 30 --retry-delay 1 --retry-connrefused localhost:8001/health
