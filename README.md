@@ -123,7 +123,9 @@ Set it up (all free, no card):
    after a pause takes longer.
 3. **Site**: in the first project, add `LIVE_API_URL` (address of the API, no final slash) and the
    same `PUBLIC_API_SECRET`, then redeploy. Use the production domain of the API: the address of a
-   single deployment asks visitors to log in to Vercel. Without them, the demo calls nothing.
+   single deployment asks visitors to log in to Vercel. Vercel refuses the type *Secret* for a name
+   that starts with `PUBLIC_`: choose *Config* (only the server of the site reads it). Without these
+   variables, the demo calls nothing.
 
 ## Add your own course
 
