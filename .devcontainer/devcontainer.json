@@ -1,0 +1,21 @@
+{
+  "name": "StudyMate",
+  "image": "mcr.microsoft.com/devcontainers/base:ubuntu-24.04",
+  "features": { "ghcr.io/devcontainers/features/docker-in-docker:2": {} },
+  "hostRequirements": { "cpus": 2, "memory": "8gb" },
+  "secrets": {
+    "GOOGLE_API_KEY": {
+      "description": "Gemini key for answers, quizzes and Feynman grades (free, without billing).",
+      "documentationUrl": "https://aistudio.google.com/apikey"
+    }
+  },
+  // Builds, indexes and starts everything; only starts it when it is already built.
+  "postAttachCommand": "bash .devcontainer/start.sh",
+  // Forwarded ports are private: only the owner of the codespace can open them.
+  "forwardPorts": [3000],
+  "portsAttributes": {
+    "3000": { "label": "StudyMate", "onAutoForward": "openBrowser" },
+    "8000": { "label": "API", "onAutoForward": "ignore" },
+    "8080": { "label": "Spring", "onAutoForward": "ignore" }
+  }
+}

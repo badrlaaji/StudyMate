@@ -30,8 +30,8 @@ COPY course/ course/
 COPY rag/ rag/
 COPY scripts/ scripts/
 
-# Non-root user.
-RUN useradd --create-home studymate
+# Non-root user; it only writes the cache of LLM answers (and the mounted data/).
+RUN useradd --create-home studymate && mkdir .cache && chown studymate .cache
 USER studymate
 
 EXPOSE 8000

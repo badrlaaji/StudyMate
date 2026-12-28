@@ -1,0 +1,35 @@
+# Starts the whole app the way GitHub Codespaces does, when that setup changes.
+name: Codespaces
+
+on:
+  push:
+    paths: [".devcontainer/**", "infra/**", "*/Dockerfile", ".github/workflows/codespaces.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  start:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      CLI: npx --yes @devcontainers/cli@0.93.0
+    steps:
+      - uses: actions/checkout@v7
+      - name: Open the dev container (builds, indexes both books, starts the services)
+        run: $CLI up --workspace-folder .
+      - name: Every service answers, both books are indexed
+        run: |
+          $CLI exec --workspace-folder . bash -euc '
+            curl -sf localhost:8000/health
+            curl -sf localhost:3000/login > /dev/null
+            curl -sf localhost:8000/courses | jq -e "length == 2 and all(.[]; .chunks > 0 and .pdf)"'
+      - name: The API can save LLM answers and uploaded PDFs
+        run: |
+          $CLI exec --workspace-folder . docker compose -f infra/docker-compose.yml exec -T api \
+            python -c "from agent.cache import cache_put; from pathlib import Path; cache_put('test', {}); Path('data/raw/test').touch(); Path('data/uploads').mkdir(exist_ok=True)"
+      - name: A second start skips what is done
+        run: |
+          $CLI exec --workspace-folder . bash .devcontainer/start.sh | tee second.txt
+          ! grep "chunks embedded" second.txt

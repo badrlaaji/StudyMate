@@ -508,3 +508,10 @@ Format : contexte, options, choix, pourquoi (5 lignes max par décision).
 ### S27-1 Fusionner les notions répétées
 - Constaté : sans sommaire, le livre est lu par blocs de 10 pages, et le modèle peut rendre la même notion pour deux blocs. Le catalogue était alors refusé et l'import échouait. Choix : une seule notion par identifiant, qui réunit les pages ; les idées clés du premier bloc sont gardées.
 - Le minimum passe de 3 notions à 1 : un document de 14 pages peut n'en avoir que deux. Le cours de référence reste contrôlé à 15-25 par un test (D1).
+
+## Étape 29 — Projet complet dans le navigateur
+
+### S29-1 GitHub Codespaces avec le Docker Compose existant
+- Contexte : la version complète demande quatre services, trop pour l'offre gratuite de Vercel, et le PC de développement a déjà un projet sur les mêmes ports. Choix : Codespaces, qui lance le `infra/docker-compose.yml` déjà testé en CI. L'adresse est privée (compte GitHub du propriétaire), donc Gemini n'est pas ouvert au public.
+- La clé Gemini est un secret Codespaces ; `JWT_SECRET` est tiré au hasard au premier démarrage, dans un fichier ignoré par Git.
+- Prix à payer : premier démarrage long (images et index), et heures gratuites limitées par mois.

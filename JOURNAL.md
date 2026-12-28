@@ -149,6 +149,11 @@ Format : 3 lignes par étape (fait, bloqué, chiffres mesurés).
 - **Constaté** : sur le PC, `dev.ps1` ouvrait un autre projet. Cause probable : ce projet occupait déjà un port de StudyMate, ce que le script ne vérifiait pas.
 - **Fait** : `dev.ps1` vérifie les ports 3000, 8000 et 8080 avant de démarrer, et nomme le programme à fermer. Testé avec PowerShell 7 sous Linux, avec une commande de port simulée ; pas encore sous Windows.
 
+## Étape 29 — Projet complet dans GitHub Codespaces (2026-12-28)
+- **Fait** : `.devcontainer/` lance tout le projet dans le navigateur (base, API, Spring, web, deux livres indexés) ; un test GitHub Actions ouvre le même conteneur et vérifie chaque service.
+- **Corrigé** : dans l'image Docker, l'API ne pouvait pas écrire le cache des réponses du modèle, donc chaque réponse aurait échoué ; la CI n'appelle pas le modèle et ne le voyait pas.
+- **Bloqué** : réponses avec Gemini dans Codespaces non testées (la clé est chez Badr).
+
 ### Quota Gemini (AI Studio → Rate limit, offre gratuite)
 | Modèle | Requêtes/min | Requêtes/jour | Tokens/min | Relevé le |
 | --- | --- | --- | --- | --- |
