@@ -12,7 +12,14 @@ deep learning; the fully evaluated reference course) and *Introductory Statistic
 (chapter 12, regression and correlation) — and **a new course is added with one command**.
 
 > **[Try the live demo](https://study-mate-ten-tawny.vercel.app)** (no account needed).
-> How it works: [Public demo](#public-demo). Demo video (2 min): coming soon.
+> How it works: [Public demo](#public-demo).
+
+[![Preview of the demo video: a verified answer, then an explanation graded 3 out of 5](docs/demo/studymate-demo.gif)](docs/demo/studymate-demo.mp4)
+
+**[Watch the demo video](docs/demo/studymate-demo.mp4)** (1 min 45, captions, no sound): a cited
+answer, a refused off-course question, a question in French, Feynman mode, a quiz and the
+progress page. It was recorded in the public demo mode, whose answers were computed beforehand
+by the real pipeline.
 
 ![Ask the book: a verified answer, page 327 opened with the cited passage highlighted](docs/img/study-desk.png)
 

@@ -8,6 +8,8 @@
 # Binary files: no line-ending conversion.
 *.pdf binary
 *.png binary
+*.gif binary
+*.mp4 binary
 *.jpg binary
 *.ico binary
 *.woff2 binary

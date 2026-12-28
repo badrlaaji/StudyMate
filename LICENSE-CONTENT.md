@@ -11,6 +11,8 @@ The **files derived from the textbooks** are under the
 - `eval/replay/*.json` (Gemini answers recorded for the regression evaluation, same book)
 - `frontend/demo/data.json` (public demo: notions, answers with quoted passages, quiz questions
   and Feynman feedback, from both books)
+- `docs/demo/*` (demo video and its preview: they show answers, quiz questions and a page of
+  *Principles of Data Science*)
 
 ## Attribution
 
