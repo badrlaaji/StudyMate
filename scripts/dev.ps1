@@ -47,6 +47,16 @@ if (-not (Test-Path (Join-Path $root "frontend/node_modules"))) {
     $problems += "Web packages are not installed: run npm ci in the frontend folder."
 }
 
+# Another project on one of our ports would be opened in place of StudyMate.
+foreach ($port in @(3000, 8000, 8080)) {
+    $busy = Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($busy) {
+        $id = $busy.OwningProcess
+        $program = (Get-Process -Id $id -ErrorAction SilentlyContinue).ProcessName
+        $problems += "Port $port is already used by $program (process $id): close that project, or the old StudyMate windows. To force it: Stop-Process -Id $id"
+    }
+}
+
 if ($problems.Count -gt 0) {
     Write-Host "Not ready yet:" -ForegroundColor Yellow
     foreach ($problem in $problems) { Write-Host "  - $problem" }

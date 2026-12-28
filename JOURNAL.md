@@ -145,6 +145,10 @@ Format : 3 lignes par étape (fait, bloqué, chiffres mesurés).
 - **Corrigé** : l'import échouait quand deux parties du livre donnaient la même notion, ou moins de 3 notions ; un quiz demandant plus de questions que de notions plantait ; certaines réponses finissaient par « \n ».
 - **Chiffres** : PDF de 14 pages importé en 5 s (32 passages, 2 notions), avec les réponses du modèle déjà en cache. Tests : 267 Python (+ 2 qui demandent une base).
 
+## Étape 28 — Ports déjà pris (2026-12-28)
+- **Constaté** : sur le PC, `dev.ps1` ouvrait un autre projet. Cause probable : ce projet occupait déjà un port de StudyMate, ce que le script ne vérifiait pas.
+- **Fait** : `dev.ps1` vérifie les ports 3000, 8000 et 8080 avant de démarrer, et nomme le programme à fermer. Testé avec PowerShell 7 sous Linux, avec une commande de port simulée ; pas encore sous Windows.
+
 ### Quota Gemini (AI Studio → Rate limit, offre gratuite)
 | Modèle | Requêtes/min | Requêtes/jour | Tokens/min | Relevé le |
 | --- | --- | --- | --- | --- |

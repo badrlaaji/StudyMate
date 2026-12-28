@@ -327,7 +327,8 @@ uv run python -m course.add statistics
 .\scripts\dev.ps1                        # API :8000, Spring :8080, web :3000, then the browser
 ```
 
-`dev.ps1` first lists what is missing (`.env`, packages), then waits until each service answers.
+`dev.ps1` first lists what is missing (`.env`, packages) and the ports already used by another
+project, then waits until each service answers.
 To update an existing copy: `git pull`, then both `uv pip install` lines and `npm ci` again.
 
 **If something does not work**, the page says what and gives the command to run; the Library
