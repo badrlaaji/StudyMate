@@ -16,10 +16,22 @@ deep learning; the fully evaluated reference course) and *Introductory Statistic
 
 [![Preview of the demo video: a verified answer, then an explanation graded 3 out of 5](docs/demo/studymate-demo.gif)](docs/demo/studymate-demo.mp4)
 
-**[Watch the demo video](docs/demo/studymate-demo.mp4)** (1 min 45, captions, no sound): a cited
-answer, a refused off-course question, a question in French, Feynman mode, a quiz and the
-progress page. It was recorded in the public demo mode, whose answers were computed beforehand
-by the real pipeline.
+**[Watch the demo video](docs/demo/studymate-demo.mp4)** (3 min, captions, no sound). Each step is
+explained on screen:
+
+| Time | What you see | Why it matters |
+| --- | --- | --- |
+| 0:04 | The problem, then how an answer is made | A chatbot sounds right but links nothing to the textbook |
+| 0:24 | A question, its answer and the cited page | You can check every answer in the book |
+| 0:59 | A question the book cannot answer | The app refuses instead of inventing |
+| 1:08 | A question in French about the English book | You study in the language you prefer |
+| 1:21 | Feynman mode: a notion explained by the student | It shows what is understood and what is missing |
+| 1:53 | A quiz, with one wrong answer on purpose | A mistake comes with the reason and the page to read again |
+| 2:31 | The progress page | You know what to study next |
+| 2:45 | The measured results | The quality of the answers was tested |
+
+It was recorded in the public demo mode, whose answers were computed beforehand by the real
+pipeline.
 
 ![Ask the book: a verified answer, page 327 opened with the cited passage highlighted](docs/img/study-desk.png)
 
