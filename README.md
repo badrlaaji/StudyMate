@@ -319,7 +319,7 @@ Add a `GOOGLE_API_KEY` secret first (GitHub settings, Codespaces). `.devcontaine
 and starts the database, the API, Spring and the web app, indexes both books, then prints the
 private address of the site. A codespace uses the free monthly hours of its owner: stop it after use.
 
-On your own computer Windows, PowerShell, Python 3.13 with [uv](https://docs.astral.sh/uv/), Node 22, JDK 21.
+**On your own computer**: Windows, PowerShell, Python 3.13 with [uv](https://docs.astral.sh/uv/), Node 22, JDK 21.
 
 ```powershell
 uv venv --python 3.13
