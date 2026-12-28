@@ -145,6 +145,18 @@ def draft_section(section: str, section_pages: list[dict]) -> list[Notion]:
     return notions
 
 
+def merge_notions(notions: list[Notion]) -> list[Notion]:
+    """One notion per id: found again in a later section, it only adds its pages."""
+    merged: dict[str, Notion] = {}
+    for notion in notions:
+        if notion.id in merged:
+            first = merged[notion.id]
+            first.pages = sorted({*first.pages, *notion.pages})
+        else:
+            merged[notion.id] = notion
+    return list(merged.values())
+
+
 def draft_catalog(course: Course) -> Catalog:
     """Draft the catalogue of a course and write it (validated = false)."""
     path = notions_path(course.id, course.uploaded)
@@ -157,6 +169,7 @@ def draft_catalog(course: Course) -> Catalog:
         found = draft_section(section, section_pages)
         print(f"{section}: {[n.id for n in found]}")
         notions.extend(found)
+    notions = merge_notions(notions)
     catalog = Catalog(
         source=catalog_source(course),
         license=course.license,

@@ -17,6 +17,7 @@ from agent.answer import (
     AnswerDraft,
     answer_prompt,
     build_citations,
+    clean_answer,
     verify_citations,
 )
 from agent.graph import build_graph, to_response
@@ -202,6 +203,19 @@ def test_verify_citations_rejects_not_found_flag_even_with_pages():
     assert verify_citations(draft, HITS) is False
 
 
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("It fits noise.\\n", "It fits noise."),
+        ("One.\nTwo.\\n\n \\n", "One.\nTwo."),
+        ('Use print("\\n") here.', 'Use print("\\n") here.'),
+        ("\\n", ""),
+    ],
+)
+def test_clean_answer_only_removes_breaks_at_the_end(text, expected):
+    assert clean_answer(text) == expected
+
+
 def test_build_citations_one_excerpt_per_page_in_page_order():
     citations = build_citations([282, 281, 281], HITS)
     assert [c["page"] for c in citations] == [281, 282]
@@ -240,6 +254,10 @@ def test_pick_notions_weak_first_then_random_others():
     picked = pick_notions(["k_means", "unknown"], CATALOG, 3, random.Random(0))
     assert picked[0].id == "k_means"
     assert len(picked) == 3 and len({n.id for n in picked}) == 3
+
+
+def test_pick_notions_of_a_short_course_takes_what_there_is():
+    assert len(pick_notions([], CATALOG, 99, random.Random(0))) == len(CATALOG.notions)
 
 
 def test_keep_valid_drops_questions_on_foreign_pages_or_notions():

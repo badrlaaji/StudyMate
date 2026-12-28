@@ -8,6 +8,7 @@ from course.draft_notions import (
     NotionDraft,
     build_prompt,
     group_sections,
+    merge_notions,
     notion_count,
     to_notion,
 )
@@ -48,8 +49,8 @@ def test_notion_rejects_bad_id_and_too_few_ideas():
         Notion(**{**make_notion().model_dump(), "key_ideas": [IDEA.model_dump()] * 2})
 
 
-@pytest.mark.parametrize("count", [2, 41])
-def test_catalog_needs_3_to_40_notions(count):
+@pytest.mark.parametrize("count", [0, 41])
+def test_catalog_needs_1_to_40_notions(count):
     with pytest.raises(ValidationError):
         make_catalog(count)
 
@@ -132,3 +133,12 @@ def test_to_notion_without_valid_page_is_rejected():
     )
     with pytest.raises(ValidationError):
         to_notion(draft, "6.1 What Is ML?", PAGES[1:3])
+
+
+def test_merge_notions_joins_the_pages_of_a_repeated_notion():
+    first, again, other = make_catalog().notions[:3]
+    again.id, first.pages, again.pages = first.id, [8, 9], [9, 12]
+    merged = merge_notions([first, again, other])
+    assert [notion.id for notion in merged] == [first.id, other.id]
+    assert merged[0].pages == [8, 9, 12]
+    Catalog(source="book", license="CC", notions=merged[:1])  # one notion is enough

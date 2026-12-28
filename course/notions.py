@@ -4,8 +4,8 @@ from pathlib import Path
 
 from pydantic import BaseModel, Field, model_validator
 
-# D1: 15 to 25 notions for the reference course; a short course has fewer.
-MIN_NOTIONS = 3
+# D1: 15 to 25 notions for the reference course; a short document may have only one.
+MIN_NOTIONS = 1
 MAX_NOTIONS = 40
 ID_PATTERN = r"^[a-z0-9]+(_[a-z0-9]+)*$"
 

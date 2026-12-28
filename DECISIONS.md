@@ -502,3 +502,9 @@ Format : contexte, options, choix, pourquoi (5 lignes max par décision).
 ### S26-2 Installer seulement ce qui sert
 - `scripts/install_public.sh` installe la liste figée avec `--no-deps`, sans six paquets jamais importés ici (40 Mo), et supprime le deuxième moteur d'`onnxruntime` (35 Mo), réservé aux programmes en C. La CI vérifie que l'installation reste sous 200 Mo.
 - Les statistiques d'usage qu'`onnxruntime` envoie à Microsoft sont coupées.
+
+## Étape 27 — Import d'un document court
+
+### S27-1 Fusionner les notions répétées
+- Constaté : sans sommaire, le livre est lu par blocs de 10 pages, et le modèle peut rendre la même notion pour deux blocs. Le catalogue était alors refusé et l'import échouait. Choix : une seule notion par identifiant, qui réunit les pages ; les idées clés du premier bloc sont gardées.
+- Le minimum passe de 3 notions à 1 : un document de 14 pages peut n'en avoir que deux. Le cours de référence reste contrôlé à 15-25 par un test (D1).

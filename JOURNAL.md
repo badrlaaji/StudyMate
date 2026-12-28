@@ -140,6 +140,11 @@ Format : 3 lignes par étape (fait, bloqué, chiffres mesurés).
 - **Chiffres** : paquet 410 → 208 Mo (limite 225) ; démarrage 12,9 s avec le téléchargement ; mémoire maximale 0,8 Go ; réponses en 5,2 s et 2,3 s. Tests : 261 Python (+ 2 qui demandent une base), 85 Vitest.
 - **Site public testé** : 7 appels en direct sur 7 ont abouti, dont 6 chronométrés entre 4,6 et 10,4 s (FR et EN, les deux livres, Feynman) ; les 2 questions hors du cours sont refusées ; réponses préparées en 0,2 s ; aucune erreur de page.
 
+## Étape 27 — Projet complet relancé de bout en bout (2026-12-28)
+- **Fait** : base, API, Spring et site lancés ensemble, puis parcourus dans un vrai navigateur : compte, question, refus hors cours, Feynman, quiz à la main (caméra simulée), présence, plan, import d'un PDF.
+- **Corrigé** : l'import échouait quand deux parties du livre donnaient la même notion, ou moins de 3 notions ; un quiz demandant plus de questions que de notions plantait ; certaines réponses finissaient par « \n ».
+- **Chiffres** : PDF de 14 pages importé en 5 s (32 passages, 2 notions), avec les réponses du modèle déjà en cache. Tests : 267 Python (+ 2 qui demandent une base).
+
 ### Quota Gemini (AI Studio → Rate limit, offre gratuite)
 | Modèle | Requêtes/min | Requêtes/jour | Tokens/min | Relevé le |
 | --- | --- | --- | --- | --- |

@@ -1,5 +1,7 @@
 """Answer branch: grounded answer + citation check by code (D5)."""
 
+import re
+
 from pydantic import BaseModel
 
 from agent.llm import invoke_structured
@@ -29,6 +31,10 @@ RETRY_REMINDER = (
     "Your previous answer was rejected: its cited pages were missing or not among "
     "the excerpts. Cite only pages shown as [page N] below, or return an empty answer."
 )
+
+
+# Some models end the text with a line break written as two characters, backslash and n.
+END_BREAKS = re.compile(r"(\\n|\s)+$")
 
 
 class AnswerDraft(BaseModel):
@@ -61,8 +67,13 @@ def verify_citations(draft: AnswerDraft, hits: list[dict]) -> bool:
     """D5: a found, non-empty answer citing at least one page, all retrieved."""
     retrieved = {hit["page"] for hit in hits}
     cited = set(draft.cited_pages)
-    has_answer = draft.found and bool(draft.answer.strip())
+    has_answer = draft.found and bool(clean_answer(draft.answer))
     return has_answer and bool(cited) and cited <= retrieved
+
+
+def clean_answer(text: str) -> str:
+    """Remove the line breaks at the end, real or written as backslash-n."""
+    return END_BREAKS.sub("", text)
 
 
 def build_citations(pages: list[int], hits: list[dict]) -> list[dict]:

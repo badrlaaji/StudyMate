@@ -13,6 +13,7 @@ from agent.answer import (
     TOP_K,
     AnswerDraft,
     build_citations,
+    clean_answer,
     generate,
     verify_citations,
 )
@@ -94,7 +95,8 @@ def build_graph(
 
     def answered_node(state: ChatState) -> dict:
         citations = build_citations(state.draft.cited_pages, state.hits)
-        return {"answer": state.draft.answer, "citations": citations, "status": "ok"}
+        answer = clean_answer(state.draft.answer)
+        return {"answer": answer, "citations": citations, "status": "ok"}
 
     def not_found_node(state: ChatState) -> dict:
         return {"answer": NOT_FOUND[state.lang], "citations": [], "status": "not_found"}

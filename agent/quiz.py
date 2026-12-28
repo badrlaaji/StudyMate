@@ -49,11 +49,12 @@ class QuizDraft(BaseModel):
 def pick_notions(
     weak_ids: list[str], catalog: Catalog, n: int, rng: random.Random
 ) -> list[Notion]:
-    """Weak notions first (Spring order), then random other notions, n in total."""
+    """Weak notions first (Spring order), then random other notions, n at most."""
     by_id = {notion.id: notion for notion in catalog.notions}
     picked = [by_id[i] for i in weak_ids if i in by_id][:n]
     others = [notion for notion in catalog.notions if notion not in picked]
-    return picked + rng.sample(others, max(0, n - len(picked)))
+    missing = min(len(others), n - len(picked))  # a short course has few notions
+    return picked + rng.sample(others, missing)
 
 
 def quiz_order(due: list[str], weak: list[str]) -> list[str]:
